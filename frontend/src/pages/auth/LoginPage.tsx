@@ -1,0 +1,257 @@
+import React, { useState } from 'react';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { useQuery } from '@tanstack/react-query';
+import { AlertCircle, ArrowRight, Eye, EyeOff, Info, Lock, Mail } from 'lucide-react';
+import { AuthLayout } from '../../components/layout/AuthLayout';
+import { useAuth } from '../../context/AuthContext';
+import { api, extractErrorMessage, getApiBaseUrl } from '../../services/api';
+
+const loginSchema = z.object({
+  identifier: z.string().trim().min(2, 'Please enter your email or username'),
+  password: z.string().min(4, 'Password must be at least 4 characters'),
+  remember_me: z.boolean().default(false),
+});
+
+type LoginFormValues = z.infer<typeof loginSchema>;
+
+interface OAuthProvidersStatus {
+  google: { configured: boolean; missing: string[]; redirect_uri?: string };
+  microsoft: { configured: boolean; missing: string[]; tenant_id?: string; redirect_uri?: string };
+}
+
+const GoogleLogo: React.FC = () => (
+  <svg className="h-[17px] w-[17px] shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+    <path
+      fill="#4285F4"
+      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+    />
+    <path
+      fill="#34A853"
+      d="M12 24c3.3 0 6.08-1.09 8.105-2.96l-3.88-3.05c-1.09.74-2.48 1.18-4.225 1.18-3.25 0-6.01-2.19-6.995-5.14H1.01v3.14C3.035 21.19 7.21 24 12 24Z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M5.005 14.03A7.22 7.22 0 0 1 4.62 12c0-.7.13-1.38.385-2.03V6.83H1.01A11.98 11.98 0 0 0 0 12c0 1.93.46 3.76 1.01 5.17l3.995-3.14Z"
+    />
+    <path
+      fill="#EA4335"
+      d="M12 4.83c1.8 0 3.41.62 4.68 1.83l3.51-3.51C18.075 1.19 15.3 0 12 0 7.21 0 3.035 2.81 1.01 6.83l3.995 3.14C5.99 7.02 8.75 4.83 12 4.83Z"
+    />
+  </svg>
+);
+
+const MicrosoftLogo: React.FC = () => (
+  <svg className="h-[16px] w-[16px] shrink-0" viewBox="0 0 23 23" aria-hidden="true">
+    <path fill="#F35325" d="M1 1h10v10H1z" />
+    <path fill="#81BC06" d="M12 1h10v10H12z" />
+    <path fill="#05A6F0" d="M1 12h10v10H1z" />
+    <path fill="#FFBA08" d="M12 12h10v10H12z" />
+  </svg>
+);
+
+export const LoginPage: React.FC = () => {
+  const { login, isAuthenticated, user, roleHomePath } = useAuth();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const [showPassword, setShowPassword] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(searchParams.get('oauth_error'));
+  const [oauthNotice, setOauthNotice] = useState<string | null>(null);
+
+  const { data: oauthStatus } = useQuery({
+    queryKey: ['oauth-providers-status'],
+    queryFn: async () => (await api.get<OAuthProvidersStatus>('/auth/oauth/providers')).data,
+    retry: false,
+    staleTime: 60000,
+  });
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { identifier: '', password: '', remember_me: false },
+  });
+
+  if (isAuthenticated && user) {
+    return <Navigate to={roleHomePath(user.role)} replace />;
+  }
+
+  const onSubmit = async (values: LoginFormValues) => {
+    setServerError(null);
+    setOauthNotice(null);
+    try {
+      const profile = await login(values.identifier, values.password, values.remember_me);
+      navigate(roleHomePath(profile.role), { replace: true });
+    } catch (err) {
+      setServerError(extractErrorMessage(err));
+    }
+  };
+
+  const handleSocialClick = (provider: 'google' | 'microsoft') => {
+    setServerError(null);
+    const label = provider === 'google' ? 'Google' : 'Microsoft';
+    const info = oauthStatus?.[provider];
+    if (info?.configured) {
+      window.location.href = `${getApiBaseUrl()}/auth/oauth/${provider}/login`;
+      return;
+    }
+    const missingKeys =
+      info?.missing?.join(', ') ||
+      (provider === 'google'
+        ? 'GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET'
+        : 'MICROSOFT_CLIENT_ID, MICROSOFT_CLIENT_SECRET');
+    const redirectUri = info?.redirect_uri || `http://localhost:8000/api/v1/auth/oauth/${provider}/callback`;
+    setOauthNotice(
+      `${label} OAuth requires ${missingKeys} in backend/.env (Redirect URI: ${redirectUri}).`
+    );
+  };
+
+  return (
+    <AuthLayout
+      variant="split"
+      heading="Welcome Back!"
+      subheading="Sign in to access your attendance dashboard."
+    >
+      {serverError && (
+        <div
+          className="mb-3 flex items-start gap-2 rounded-[10px] border border-red-200 bg-red-50 px-3 py-2 text-[12.5px] text-[#DC2626]"
+          role="alert"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+          <span>{serverError}</span>
+        </div>
+      )}
+
+      {oauthNotice && (
+        <div
+          className="mb-3 flex items-start gap-2 rounded-[10px] border border-blue-200 bg-blue-50 px-3 py-2 text-[12px] text-[#14244A]"
+          role="status"
+        >
+          <Info className="h-4 w-4 shrink-0 mt-0.5 text-[#087F9B]" />
+          <span>{oauthNotice}</span>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-2.5" noValidate>
+        <div>
+          <label htmlFor="identifier" className="block text-[12.5px] font-medium text-[#14244A] mb-1">
+            Email or Username
+          </label>
+          <div className="relative">
+            <Mail className="h-[15px] w-[15px] text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              id="identifier"
+              type="text"
+              autoComplete="username"
+              placeholder="Enter your email or username."
+              {...register('identifier')}
+              className="w-full h-[40px] pl-10 pr-3.5 rounded-[10px] border border-[#D5DFED] bg-[#FCFDFE] focus:bg-white text-[13.5px] text-[#172033] placeholder:text-[#94A3B8] transition-colors focus:outline-none focus:border-[#1D2B7B] focus:ring-2 focus:ring-[#1D2B7B]/15"
+            />
+          </div>
+          {errors.identifier && (
+            <p className="mt-1 text-xs text-[#DC2626]" role="alert">
+              {errors.identifier.message}
+            </p>
+          )}
+        </div>
+
+        <div>
+          <label htmlFor="password" className="block text-[12.5px] font-medium text-[#14244A] mb-1">
+            Password
+          </label>
+          <div className="relative">
+            <Lock className="h-[15px] w-[15px] text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              id="password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              placeholder="Enter your password."
+              {...register('password')}
+              className="w-full h-[40px] pl-10 pr-10 rounded-[10px] border border-[#D5DFED] bg-[#FCFDFE] focus:bg-white text-[13.5px] text-[#172033] placeholder:text-[#94A3B8] transition-colors focus:outline-none focus:border-[#1D2B7B] focus:ring-2 focus:ring-[#1D2B7B]/15"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((s) => !s)}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#64748B] hover:text-[#14244A] focus:outline-none focus:text-[#1D2B7B]"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+            >
+              {showPassword ? <EyeOff className="h-[15px] w-[15px]" /> : <Eye className="h-[15px] w-[15px]" />}
+            </button>
+          </div>
+          {errors.password && (
+            <p className="mt-1 text-xs text-[#DC2626]" role="alert">
+              {errors.password.message}
+            </p>
+          )}
+        </div>
+
+        <div className="flex items-center justify-between gap-2 pt-0.5 pb-0.5">
+          <label className="inline-flex items-center gap-2 text-[12.5px] text-[#64748B] cursor-pointer select-none">
+            <input
+              type="checkbox"
+              {...register('remember_me')}
+              className="h-3.5 w-3.5 rounded border-[#D5DFED] accent-[#1D2B7B] text-[#1D2B7B] focus:ring-[#1D2B7B]/30"
+            />
+            <span>Remember me</span>
+          </label>
+          <Link
+            to="/forgot-password"
+            className="text-[12.5px] font-medium text-[#1D2B7B] hover:text-[#087F9B] hover:underline transition-colors"
+          >
+            Forgot Password?
+          </Link>
+        </div>
+
+        <button
+          type="submit"
+          disabled={isSubmitting}
+          className="w-full h-[42px] rounded-[10px] bg-[#1D2B7B] hover:bg-[#162361] active:bg-[#111C50] text-white text-[14px] font-semibold shadow-[0_4px_12px_-2px_rgba(29,43,123,0.28)] hover:shadow-[0_6px_16px_-2px_rgba(29,43,123,0.34)] transition-all focus:outline-none focus:ring-2 focus:ring-[#1D2B7B]/40 disabled:opacity-60 flex items-center justify-center gap-2"
+        >
+          {isSubmitting ? (
+            <>
+              <span className="h-4 w-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
+              Signing in...
+            </>
+          ) : (
+            <>
+              Sign In
+              <ArrowRight className="h-4 w-4" />
+            </>
+          )}
+        </button>
+      </form>
+
+      <div className="my-3 flex items-center gap-3">
+        <div className="h-px flex-1 bg-[#E2E8F0]" />
+        <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#64748B]">
+          OR CONTINUE WITH
+        </span>
+        <div className="h-px flex-1 bg-[#E2E8F0]" />
+      </div>
+
+      <div className="space-y-2">
+        <button
+          type="button"
+          onClick={() => handleSocialClick('google')}
+          className="w-full h-[39px] rounded-[10px] border border-[#D5DFED] bg-white hover:bg-[#F8FAFC] text-[#172033] text-[13px] font-medium transition-colors flex items-center justify-center gap-2.5 focus:outline-none focus:ring-2 focus:ring-[#1D2B7B]/20"
+        >
+          <GoogleLogo />
+          <span>Continue with Google</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleSocialClick('microsoft')}
+          className="w-full h-[39px] rounded-[10px] border border-[#D5DFED] bg-white hover:bg-[#F8FAFC] text-[#172033] text-[13px] font-medium transition-colors flex items-center justify-center gap-2.5 focus:outline-none focus:ring-2 focus:ring-[#1D2B7B]/20"
+        >
+          <MicrosoftLogo />
+          <span>Continue with Microsoft</span>
+        </button>
+      </div>
+    </AuthLayout>
+  );
+};

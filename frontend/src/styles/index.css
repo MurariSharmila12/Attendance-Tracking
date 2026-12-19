@@ -1,0 +1,153 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-navy: #142D50;
+  --color-academic: #2563EB;
+  --color-indigo: #4F46E5;
+  --color-teal: #0D9488;
+  --color-bg: #F5F7FB;
+  --color-card: #FFFFFF;
+  --color-ink: #172033;
+  --color-muted: #64748B;
+  --color-border: #E2E8F0;
+}
+
+body {
+  font-family: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  background-color: var(--color-bg);
+  color: var(--color-ink);
+  overflow-x: hidden;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.card-surface {
+  background-color: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  box-shadow: 0 1px 3px 0 rgba(20, 45, 80, 0.05), 0 1px 2px -1px rgba(20, 45, 80, 0.04);
+}
+
+.auth-bg {
+  background-color: #164f8a;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+@keyframes flyoutIn {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+
+html.text-md-scale {
+  font-size: 16.5px;
+}
+
+html.text-lg-scale {
+  font-size: 17.5px;
+}
+
+html.density-compact .card-surface {
+  border-radius: 11px;
+}
+
+html.density-compact main {
+  gap: 1rem;
+}
+
+html.high-contrast {
+  --color-border: #94A3B8;
+  --color-muted: #475569;
+}
+
+html.theme-dark {
+  --color-bg: #0B1120;
+  --color-card: #111827;
+  --color-ink: #F1F5F9;
+  --color-muted: #94A3B8;
+  --color-border: #1F2937;
+}
+
+html.theme-dark body {
+  background-color: #0B1120;
+  color: #F1F5F9;
+}
+
+html.theme-dark .bg-pageBg {
+  background-color: #0B1120;
+}
+
+html.theme-dark header {
+  background-color: #111827;
+  border-color: #1F2937;
+}
+
+html.theme-dark .card-surface,
+html.theme-dark .bg-white {
+  background-color: #111827;
+  border-color: #1F2937;
+  color: #F1F5F9;
+}
+
+html.theme-dark .bg-slate-50,
+html.theme-dark .bg-slate-50\/90,
+html.theme-dark .bg-slate-50\/60 {
+  background-color: #1E293B;
+}
+
+html.theme-dark input,
+html.theme-dark select,
+html.theme-dark textarea {
+  background-color: #0F172A;
+  border-color: #334155;
+  color: #F1F5F9;
+}
+
+html.theme-dark .text-ink,
+html.theme-dark .text-navy {
+  color: #F1F5F9;
+}
+
+html.theme-dark .text-muted {
+  color: #94A3B8;
+}
+
+@media print {
+  aside, header, .no-print {
+    display: none !important;
+  }
+  main {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+  }
+  .card-surface {
+    box-shadow: none !important;
+    border-color: #CBD5E1 !important;
+  }
+}
