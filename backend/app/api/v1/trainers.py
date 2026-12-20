@@ -54,3 +54,15 @@ def set_trainer_status(
     db: Session = Depends(get_db),
 ):
     return academic_service.set_trainer_status(db, trainer_id, payload.status, actor_id=current_user.id)
+
+
+@router.delete("/{trainer_id}/batches/{batch_id}")
+def unassign_trainer_from_batch(
+    trainer_id: int,
+    batch_id: int,
+    current_user: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+):
+    return academic_service.unassign_trainer_from_batch(
+        db, trainer_id, batch_id, actor_id=current_user.id
+    )

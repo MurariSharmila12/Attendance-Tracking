@@ -35,8 +35,12 @@ async function triggerReportDownload(
   }
 }
 
-export const DailyReportsPage: React.FC<{ roleScope?: 'admin' | 'trainer' }> = ({
+export const DailyReportsPage: React.FC<{
+  roleScope?: 'admin' | 'trainer';
+  topNav?: React.ReactNode;
+}> = ({
   roleScope = 'admin',
+  topNav,
 }) => {
   const { showToast } = useToast();
   const [attDate, setAttDate] = useState(todayISTString());
@@ -93,6 +97,7 @@ export const DailyReportsPage: React.FC<{ roleScope?: 'admin' | 'trainer' }> = (
 
   return (
     <AppShell title="Daily Attendance Report" breadcrumbs={[{ label: roleScope === 'admin' ? 'Reports' : 'Analytics' }, { label: 'Daily Report' }]}>
+      {topNav}
       <div className="card-surface p-4 flex flex-wrap items-center justify-between gap-3 no-print">
         <div className="flex flex-wrap items-center gap-3 flex-1">
           <input type="date" value={attDate} onChange={(e) => { setAttDate(e.target.value); setPage(1); }} className="h-10 rounded-lg border border-borderSoft px-3 text-sm" />
@@ -162,8 +167,12 @@ export const DailyReportsPage: React.FC<{ roleScope?: 'admin' | 'trainer' }> = (
   );
 };
 
-export const MonthlyReportsPage: React.FC<{ roleScope?: 'admin' | 'trainer' }> = ({
+export const MonthlyReportsPage: React.FC<{
+  roleScope?: 'admin' | 'trainer';
+  topNav?: React.ReactNode;
+}> = ({
   roleScope = 'admin',
+  topNav,
 }) => {
   const [searchParams] = useSearchParams();
   const { showToast } = useToast();
@@ -237,6 +246,7 @@ export const MonthlyReportsPage: React.FC<{ roleScope?: 'admin' | 'trainer' }> =
 
   return (
     <AppShell title="Monthly Attendance Report" breadcrumbs={[{ label: roleScope === 'admin' ? 'Reports' : 'Analytics' }, { label: 'Monthly Report' }]}>
+      {topNav}
       <div className="card-surface p-3.5 flex flex-wrap items-center justify-between gap-2.5 no-print">
         <div className="flex flex-wrap items-center gap-2 flex-1">
           <select value={month} onChange={(e) => { setMonth(Number(e.target.value)); setPage(1); }} className="h-9 rounded-lg border border-borderSoft px-2.5 text-[13px] bg-white">
@@ -281,7 +291,16 @@ export const IndividualReportsPage: React.FC<{ roleScope?: 'admin' | 'trainer' }
   roleScope = 'admin',
 }) => {
   const { showToast } = useToast();
-  const [learnerId, setLearnerId] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const learnerId = searchParams.get('learner_id') || '';
+
+  const setLearnerId = (id: string) => {
+    if (id) {
+      setSearchParams({ learner_id: id });
+    } else {
+      setSearchParams({});
+    }
+  };
 
   const { data: learnersData } = useQuery({
     queryKey: ['learners-ind-rep'],
@@ -377,8 +396,12 @@ export const IndividualReportsPage: React.FC<{ roleScope?: 'admin' | 'trainer' }
   );
 };
 
-export const BatchReportsPage: React.FC<{ roleScope?: 'admin' | 'trainer' }> = ({
+export const BatchReportsPage: React.FC<{
+  roleScope?: 'admin' | 'trainer';
+  topNav?: React.ReactNode;
+}> = ({
   roleScope = 'admin',
+  topNav,
 }) => {
   const { showToast } = useToast();
   const [status, setStatus] = useState('active');
@@ -396,6 +419,7 @@ export const BatchReportsPage: React.FC<{ roleScope?: 'admin' | 'trainer' }> = (
 
   return (
     <AppShell title="Batch-wise Attendance Report" breadcrumbs={[{ label: roleScope === 'admin' ? 'Reports' : 'Analytics' }, { label: 'Batch-wise Report' }]}>
+      {topNav}
       <div className="card-surface p-4 flex flex-wrap items-center justify-between gap-3 no-print">
         <select value={status} onChange={(e) => setStatus(e.target.value)} className="h-10 rounded-lg border border-borderSoft px-3 text-sm bg-white">
           <option value="">All Batches</option>

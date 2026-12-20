@@ -13,6 +13,7 @@ interface AuthContextValue {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (identifier: string, password: string, rememberMe: boolean) => Promise<UserProfile>;
+  loginWithFirebaseGoogle: (idToken: string) => Promise<UserProfile>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   roleHomePath: (role?: UserRole) => string;
@@ -79,6 +80,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return profile;
   }, []);
 
+  const loginWithFirebaseGoogle = useCallback(async (idToken: string) => {
+    const res = await api.post<TokenResponse>('/auth/firebase/google', {
+      id_token: idToken,
+    });
+    const { access_token, refresh_token, user: profile } = res.data;
+    localStorage.setItem(STORAGE_ACCESS_KEY, access_token);
+    localStorage.setItem(STORAGE_REFRESH_KEY, refresh_token);
+    localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(profile));
+    setUser(profile);
+    return profile;
+  }, []);
+
   const logout = useCallback(async () => {
     const refreshToken = localStorage.getItem(STORAGE_REFRESH_KEY);
     try {
@@ -100,6 +113,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isAuthenticated: Boolean(user),
         isLoading,
         login,
+        loginWithFirebaseGoogle,
         logout,
         refreshProfile,
         roleHomePath,

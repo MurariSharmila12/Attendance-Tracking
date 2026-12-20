@@ -39,7 +39,11 @@ ALLOWED_MIME_TYPES = {
 
 
 def _serialize_leave(db: Session, lv: LeaveApplication) -> dict:
-    lrn = db.scalar(select(Learner).options(joinedload(Learner.user)).where(Learner.id == lv.learner_id))
+    lrn = db.scalar(
+        select(Learner)
+        .options(joinedload(Learner.user).joinedload(User.role))
+        .where(Learner.id == lv.learner_id)
+    )
     batch = db.get(Batch, lv.batch_id)
     decider = db.get(User, lv.decided_by) if lv.decided_by else None
     docs = db.scalars(select(LeaveDocument).where(LeaveDocument.leave_application_id == lv.id)).all()
@@ -54,6 +58,7 @@ def _serialize_leave(db: Session, lv: LeaveApplication) -> dict:
         "learner_id": lv.learner_id,
         "learner_code": lrn.learner_code if lrn else "",
         "learner_name": lrn.user.full_name if lrn and lrn.user else "",
+        "applicant_role": lrn.user.role.display_name if lrn and lrn.user and lrn.user.role else "Learner",
         "batch_id": lv.batch_id,
         "batch_name": batch.name if batch else "",
         "leave_type": lv.leave_type,
@@ -253,6 +258,7 @@ def list_leaves(
     db: Session,
     user: User,
     status: Optional[str] = None,
+    leave_type: Optional[str] = None,
     batch_id: Optional[int] = None,
     learner_id: Optional[int] = None,
     from_date: Optional[date] = None,
@@ -289,19 +295,24 @@ def list_leaves(
         stmt = stmt.where(LeaveApplication.status.in_(["approved", "rejected", "cancelled"]))
     elif status:
         stmt = stmt.where(LeaveApplication.status == status)
+    if leave_type:
+        stmt = stmt.where(LeaveApplication.leave_type == leave_type)
     if from_date:
         stmt = stmt.where(LeaveApplication.to_date >= from_date)
     if to_date:
         stmt = stmt.where(LeaveApplication.from_date <= to_date)
     if search:
-        like = f"%{search.strip()}%"
-        stmt = stmt.where(
-            or_(
-                User.full_name.ilike(like),
-                Learner.learner_code.ilike(like),
-                LeaveApplication.reason.ilike(like),
-            )
-        )
+        raw_q = search.strip()
+        like = f"%{raw_q}%"
+        digits = raw_q.upper().replace("LV-", "").replace("#", "").strip()
+        conds = [
+            User.full_name.ilike(like),
+            Learner.learner_code.ilike(like),
+            LeaveApplication.reason.ilike(like),
+        ]
+        if digits.isdigit():
+            conds.append(LeaveApplication.id == int(digits))
+        stmt = stmt.where(or_(*conds))
 
     rows = db.scalars(stmt.order_by(LeaveApplication.submitted_at.desc())).all()
     total = len(rows)

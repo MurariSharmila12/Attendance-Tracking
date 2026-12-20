@@ -3,9 +3,12 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Award,
+  BarChart3,
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  FileBarChart,
+  FileSpreadsheet,
   GraduationCap,
   Plane,
   Search,
@@ -348,24 +351,58 @@ export const TrainerMarkAttendancePage: React.FC = () => {
 };
 
 export const TrainerReportsHubPage: React.FC = () => {
-  const [tab, setTab] = useState<'daily' | 'monthly' | 'batches'>('monthly');
-  return (
-    <div className="space-y-4">
-      <div className="fixed bottom-4 left-4 lg:left-[272px] z-30 no-print bg-white border border-borderSoft rounded-xl shadow-md p-1 flex gap-1">
-        {(['daily', 'monthly', 'batches'] as const).map((t) => (
+  const [tab, setTab] = useState<'daily' | 'monthly' | 'batches'>('daily');
+
+  const tabs: Array<{
+    id: 'daily' | 'monthly' | 'batches';
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    { id: 'daily', label: 'Daily Report', icon: FileSpreadsheet },
+    { id: 'monthly', label: 'Monthly Report', icon: BarChart3 },
+    { id: 'batches', label: 'Batch Report', icon: FileBarChart },
+  ];
+
+  const topNav = (
+    <nav
+      aria-label="Trainer reports navigation"
+      className="card-surface p-1.5 flex items-center gap-1.5 overflow-x-auto no-print"
+    >
+      {tabs.map((item) => {
+        const Icon = item.icon;
+        const isActive = tab === item.id;
+        return (
           <button
-            key={t}
+            key={item.id}
             type="button"
-            onClick={() => setTab(t)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize ${tab === t ? 'bg-navy text-white' : 'text-muted hover:text-ink'}`}
+            onClick={() => setTab(item.id)}
+            className={`group relative inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs sm:text-[13px] font-medium whitespace-nowrap transition-all duration-200 ${
+              isActive
+                ? 'bg-gradient-to-r from-[#1D2B7B] to-[#2563EB] text-white font-semibold shadow-sm'
+                : 'text-[#475569] hover:bg-[#EFF6FF] hover:text-[#1D2B7B]'
+            }`}
           >
-            {t} Report
+            <span
+              className={`flex h-6 w-6 items-center justify-center rounded-lg transition-colors ${
+                isActive
+                  ? 'bg-white/15 text-white'
+                  : 'bg-slate-100 text-[#64748B] group-hover:bg-white group-hover:text-[#2563EB]'
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5 shrink-0" />
+            </span>
+            <span>{item.label}</span>
           </button>
-        ))}
-      </div>
-      {tab === 'daily' && <DailyReportsPage roleScope="trainer" />}
-      {tab === 'monthly' && <MonthlyReportsPage roleScope="trainer" />}
-      {tab === 'batches' && <BatchReportsPage roleScope="trainer" />}
-    </div>
+        );
+      })}
+    </nav>
+  );
+
+  return (
+    <>
+      {tab === 'daily' && <DailyReportsPage roleScope="trainer" topNav={topNav} />}
+      {tab === 'monthly' && <MonthlyReportsPage roleScope="trainer" topNav={topNav} />}
+      {tab === 'batches' && <BatchReportsPage roleScope="trainer" topNav={topNav} />}
+    </>
   );
 };

@@ -824,6 +824,59 @@ def assign_trainers_to_batch(
     return {"batch_id": batch.id, "assigned_trainer_ids": unique_ids}
 
 
+def unassign_trainer_from_batch(
+    db: Session,
+    trainer_id: int,
+    batch_id: int,
+    actor_id: int,
+) -> dict:
+    tr = db.scalar(select(Trainer).options(joinedload(Trainer.user)).where(Trainer.id == trainer_id))
+    if not tr:
+        raise NotFoundError("Trainer not found")
+    batch = db.get(Batch, batch_id)
+    if not batch:
+        raise NotFoundError("Batch not found")
+
+    assignment = db.scalar(
+        select(TrainerBatch).where(
+            TrainerBatch.trainer_id == trainer_id,
+            TrainerBatch.batch_id == batch_id,
+            TrainerBatch.is_active.is_(True),
+        )
+    )
+    if not assignment:
+        raise NotFoundError("Trainer is not currently assigned to this batch")
+
+    assignment.is_active = False
+    assignment.active_flag = None
+    assignment.assigned_to = today_ist()
+
+    notify_users(
+        db,
+        [tr.user_id],
+        "Batch Unassigned",
+        f"You have been unassigned from batch {batch.name} ({batch.batch_code}).",
+        "BATCH_UNASSIGNED",
+        "batch",
+        batch.id,
+        "/trainer/batches",
+    )
+    log_activity(
+        db,
+        actor_id,
+        "TRAINER_UNASSIGNED",
+        "batch",
+        batch.id,
+        f"Unassigned trainer {tr.trainer_code} ({tr.user.full_name}) from {batch.name} ({batch.batch_code})",
+    )
+    db.commit()
+    return {
+        "message": "Trainer unassigned from batch successfully",
+        "trainer_id": trainer_id,
+        "batch_id": batch_id,
+    }
+
+
 def assign_learners_to_batch(db: Session, payload: LearnerAssignRequest, actor_id: int) -> dict:
     batch = db.get(Batch, payload.batch_id)
     if not batch or batch.status != "active":

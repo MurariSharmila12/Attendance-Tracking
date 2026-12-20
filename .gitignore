@@ -9,6 +9,9 @@ frontend/.env
 frontend/.env.*
 !frontend/.env.example
 backend/.dev-demo-accounts.txt
+*firebase-adminsdk*.json
+*service-account*.json
+*.pem
 
 # Python
 .venv/
@@ -33,6 +36,10 @@ test-results/
 backend/uploads/
 backend/dev_emails/
 *.log
+
+# Academic Deliverables & Scenario Analysis (Local Only)
+project_deliverables/
+understanding/
 
 # IDE / OS
 .vscode/

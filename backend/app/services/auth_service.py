@@ -127,6 +127,78 @@ def login_user(db: Session, payload: LoginRequest, ip_address: str | None = None
     )
 
 
+def _get_firebase_app():
+    """Lazily initialize the Firebase Admin SDK app without exposing credentials."""
+    import firebase_admin
+    from firebase_admin import credentials
+
+    try:
+        return firebase_admin.get_app()
+    except ValueError:
+        pass
+
+    cred_path = (settings.FIREBASE_CREDENTIALS_PATH or "").strip()
+    proj_id = (settings.FIREBASE_PROJECT_ID or "").strip()
+    if cred_path:
+        from pathlib import Path
+        from app.core.config import BASE_DIR
+
+        resolved_path = Path(cred_path)
+        if not resolved_path.is_absolute():
+            resolved_path = BASE_DIR / resolved_path
+        if not resolved_path.exists():
+            raise AppError(
+                "Firebase Admin credentials file was not found on the server.",
+                status_code=503,
+                code="FIREBASE_CREDENTIALS_MISSING",
+            )
+        cred = credentials.Certificate(str(resolved_path))
+        return firebase_admin.initialize_app(cred, {"projectId": proj_id} if proj_id else None)
+    if proj_id:
+        return firebase_admin.initialize_app(options={"projectId": proj_id})
+    raise AppError(
+        "Firebase Authentication is not configured on the backend. Set FIREBASE_PROJECT_ID (and FIREBASE_CREDENTIALS_PATH if required) in backend/.env.",
+        status_code=503,
+        code="FIREBASE_NOT_CONFIGURED",
+    )
+
+
+def login_with_firebase_google(
+    db: Session,
+    id_token: str,
+    ip_address: str | None = None,
+) -> TokenResponse:
+    """Verify a Firebase ID token from Google Sign-In and issue an application session."""
+    from firebase_admin import auth as firebase_auth
+
+    app = _get_firebase_app()
+    try:
+        decoded = firebase_auth.verify_id_token(
+            id_token, app=app, check_revoked=True, clock_skew_seconds=60
+        )
+    except firebase_auth.ExpiredIdTokenError as exc:
+        raise UnauthorizedError("Your Google sign-in session expired. Please try again.", code="FIREBASE_TOKEN_EXPIRED") from exc
+    except firebase_auth.RevokedIdTokenError as exc:
+        raise UnauthorizedError("Your Google sign-in token was revoked. Please sign in again.", code="FIREBASE_TOKEN_REVOKED") from exc
+    except firebase_auth.InvalidIdTokenError as exc:
+        raise UnauthorizedError("Invalid Firebase authentication token.", code="FIREBASE_TOKEN_INVALID") from exc
+    except Exception as exc:
+        raise UnauthorizedError(
+            "Unable to verify Firebase Google authentication token.",
+            code="FIREBASE_VERIFY_FAILED",
+        ) from exc
+
+    email = decoded.get("email")
+    email_verified = decoded.get("email_verified", False)
+    if not email or not email_verified:
+        raise UnauthorizedError(
+            "Your Google account does not have a verified email address.",
+            code="GOOGLE_EMAIL_UNVERIFIED",
+        )
+
+    return login_user_by_verified_oauth_email(db, email, "Firebase Google", ip_address=ip_address)
+
+
 def login_user_by_verified_oauth_email(
     db: Session,
     email: str,
@@ -146,7 +218,7 @@ def login_user_by_verified_oauth_email(
     )
     if not user:
         raise UnauthorizedError(
-            f"No academy account found for {norm_email}. Contact your administrator.",
+            "Your Google account is not registered or authorized in the Attendance Tracking System. Please contact the Administrator.",
             code="OAUTH_USER_NOT_FOUND",
         )
     if user.status != "active":
@@ -185,6 +257,78 @@ def login_user_by_verified_oauth_email(
         expires_in_minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES,
         user=build_user_profile(db, user),
     )
+
+
+def _get_firebase_app():
+    """Lazily initialize the Firebase Admin SDK app without exposing credentials."""
+    import firebase_admin
+    from firebase_admin import credentials
+
+    try:
+        return firebase_admin.get_app()
+    except ValueError:
+        pass
+
+    cred_path = (settings.FIREBASE_CREDENTIALS_PATH or "").strip()
+    proj_id = (settings.FIREBASE_PROJECT_ID or "").strip()
+    if cred_path:
+        from pathlib import Path
+        from app.core.config import BASE_DIR
+
+        resolved_path = Path(cred_path)
+        if not resolved_path.is_absolute():
+            resolved_path = BASE_DIR / resolved_path
+        if not resolved_path.exists():
+            raise AppError(
+                "Firebase Admin credentials file was not found on the server.",
+                status_code=503,
+                code="FIREBASE_CREDENTIALS_MISSING",
+            )
+        cred = credentials.Certificate(str(resolved_path))
+        return firebase_admin.initialize_app(cred, {"projectId": proj_id} if proj_id else None)
+    if proj_id:
+        return firebase_admin.initialize_app(options={"projectId": proj_id})
+    raise AppError(
+        "Firebase Authentication is not configured on the backend. Set FIREBASE_PROJECT_ID (and FIREBASE_CREDENTIALS_PATH if required) in backend/.env.",
+        status_code=503,
+        code="FIREBASE_NOT_CONFIGURED",
+    )
+
+
+def login_with_firebase_google(
+    db: Session,
+    id_token: str,
+    ip_address: str | None = None,
+) -> TokenResponse:
+    """Verify a Firebase ID token from Google Sign-In and issue an application session."""
+    from firebase_admin import auth as firebase_auth
+
+    app = _get_firebase_app()
+    try:
+        decoded = firebase_auth.verify_id_token(
+            id_token, app=app, check_revoked=True, clock_skew_seconds=60
+        )
+    except firebase_auth.ExpiredIdTokenError as exc:
+        raise UnauthorizedError("Your Google sign-in session expired. Please try again.", code="FIREBASE_TOKEN_EXPIRED") from exc
+    except firebase_auth.RevokedIdTokenError as exc:
+        raise UnauthorizedError("Your Google sign-in token was revoked. Please sign in again.", code="FIREBASE_TOKEN_REVOKED") from exc
+    except firebase_auth.InvalidIdTokenError as exc:
+        raise UnauthorizedError("Invalid Firebase authentication token.", code="FIREBASE_TOKEN_INVALID") from exc
+    except Exception as exc:
+        raise UnauthorizedError(
+            "Unable to verify Firebase Google authentication token.",
+            code="FIREBASE_VERIFY_FAILED",
+        ) from exc
+
+    email = decoded.get("email")
+    email_verified = decoded.get("email_verified", False)
+    if not email or not email_verified:
+        raise UnauthorizedError(
+            "Your Google account does not have a verified email address.",
+            code="GOOGLE_EMAIL_UNVERIFIED",
+        )
+
+    return login_user_by_verified_oauth_email(db, email, "Firebase Google", ip_address=ip_address)
 
 
 def refresh_session(db: Session, raw_refresh_token: str) -> TokenResponse:

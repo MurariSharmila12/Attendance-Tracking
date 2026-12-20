@@ -3,11 +3,15 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, ArrowRight, Eye, EyeOff, Info, Lock, Mail } from 'lucide-react';
 import { AuthLayout } from '../../components/layout/AuthLayout';
 import { useAuth } from '../../context/AuthContext';
-import { api, extractErrorMessage, getApiBaseUrl } from '../../services/api';
+import { extractErrorMessage } from '../../services/api';
+import {
+  getMissingFirebaseConfigKeys,
+  isFirebaseConfigured,
+  signInWithFirebaseGoogle,
+} from '../../services/firebase';
 
 const loginSchema = z.object({
   identifier: z.string().trim().min(2, 'Please enter your email or username'),
@@ -16,11 +20,6 @@ const loginSchema = z.object({
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
-
-interface OAuthProvidersStatus {
-  google: { configured: boolean; missing: string[]; redirect_uri?: string };
-  microsoft: { configured: boolean; missing: string[]; tenant_id?: string; redirect_uri?: string };
-}
 
 const GoogleLogo: React.FC = () => (
   <svg className="h-[17px] w-[17px] shrink-0" viewBox="0 0 24 24" aria-hidden="true">
@@ -43,29 +42,31 @@ const GoogleLogo: React.FC = () => (
   </svg>
 );
 
-const MicrosoftLogo: React.FC = () => (
-  <svg className="h-[16px] w-[16px] shrink-0" viewBox="0 0 23 23" aria-hidden="true">
-    <path fill="#F35325" d="M1 1h10v10H1z" />
-    <path fill="#81BC06" d="M12 1h10v10H12z" />
-    <path fill="#05A6F0" d="M1 12h10v10H1z" />
-    <path fill="#FFBA08" d="M12 12h10v10H12z" />
-  </svg>
-);
+function mapFirebaseError(err: unknown): string {
+  const code = (err as { code?: string })?.code || '';
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    return 'Google sign-in popup was closed before completing authentication.';
+  }
+  if (code === 'auth/popup-blocked') {
+    return 'Google sign-in popup was blocked by your browser. Please allow popups and try again.';
+  }
+  if (code === 'auth/network-request-failed') {
+    return 'Network error while connecting to Google authentication. Please check your connection.';
+  }
+  if (code === 'auth/invalid-api-key' || code === 'auth/configuration-not-found') {
+    return 'Firebase Google Sign-In is not properly configured. Please check your Firebase settings.';
+  }
+  return extractErrorMessage(err);
+}
 
 export const LoginPage: React.FC = () => {
-  const { login, isAuthenticated, user, roleHomePath } = useAuth();
+  const { login, loginWithFirebaseGoogle, isAuthenticated, user, roleHomePath } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(searchParams.get('oauth_error'));
-  const [oauthNotice, setOauthNotice] = useState<string | null>(null);
-
-  const { data: oauthStatus } = useQuery({
-    queryKey: ['oauth-providers-status'],
-    queryFn: async () => (await api.get<OAuthProvidersStatus>('/auth/oauth/providers')).data,
-    retry: false,
-    staleTime: 60000,
-  });
+  const [firebaseNotice, setFirebaseNotice] = useState<string | null>(null);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   const {
     register,
@@ -80,9 +81,12 @@ export const LoginPage: React.FC = () => {
     return <Navigate to={roleHomePath(user.role)} replace />;
   }
 
+  const busy = isSubmitting || googleLoading;
+
   const onSubmit = async (values: LoginFormValues) => {
+    if (busy) return;
     setServerError(null);
-    setOauthNotice(null);
+    setFirebaseNotice(null);
     try {
       const profile = await login(values.identifier, values.password, values.remember_me);
       navigate(roleHomePath(profile.role), { replace: true });
@@ -91,23 +95,34 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const handleSocialClick = (provider: 'google' | 'microsoft') => {
+  const handleGoogleSignIn = async () => {
+    if (busy) return;
     setServerError(null);
-    const label = provider === 'google' ? 'Google' : 'Microsoft';
-    const info = oauthStatus?.[provider];
-    if (info?.configured) {
-      window.location.href = `${getApiBaseUrl()}/auth/oauth/${provider}/login`;
+    setFirebaseNotice(null);
+
+    if (!isFirebaseConfigured()) {
+      const missing = getMissingFirebaseConfigKeys().join(', ');
+      setFirebaseNotice(
+        `Firebase Google Sign-In requires ${missing} in frontend/.env.`
+      );
       return;
     }
-    const missingKeys =
-      info?.missing?.join(', ') ||
-      (provider === 'google'
-        ? 'GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET'
-        : 'MICROSOFT_CLIENT_ID, MICROSOFT_CLIENT_SECRET');
-    const redirectUri = info?.redirect_uri || `http://localhost:8000/api/v1/auth/oauth/${provider}/callback`;
-    setOauthNotice(
-      `${label} OAuth requires ${missingKeys} in backend/.env (Redirect URI: ${redirectUri}).`
-    );
+
+    setGoogleLoading(true);
+    try {
+      const idToken = await signInWithFirebaseGoogle();
+      const profile = await loginWithFirebaseGoogle(idToken);
+      navigate(roleHomePath(profile.role), { replace: true });
+    } catch (err) {
+      const code = (err as { code?: string })?.code || '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setFirebaseNotice(mapFirebaseError(err));
+      } else {
+        setServerError(mapFirebaseError(err));
+      }
+    } finally {
+      setGoogleLoading(false);
+    }
   };
 
   return (
@@ -126,13 +141,13 @@ export const LoginPage: React.FC = () => {
         </div>
       )}
 
-      {oauthNotice && (
+      {firebaseNotice && (
         <div
           className="mb-3 flex items-start gap-2 rounded-[10px] border border-blue-200 bg-blue-50 px-3 py-2 text-[12px] text-[#14244A]"
           role="status"
         >
           <Info className="h-4 w-4 shrink-0 mt-0.5 text-[#087F9B]" />
-          <span>{oauthNotice}</span>
+          <span>{firebaseNotice}</span>
         </div>
       )}
 
@@ -208,7 +223,7 @@ export const LoginPage: React.FC = () => {
 
         <button
           type="submit"
-          disabled={isSubmitting}
+          disabled={busy}
           className="w-full h-[42px] rounded-[10px] bg-[#1D2B7B] hover:bg-[#162361] active:bg-[#111C50] text-white text-[14px] font-semibold shadow-[0_4px_12px_-2px_rgba(29,43,123,0.28)] hover:shadow-[0_6px_16px_-2px_rgba(29,43,123,0.34)] transition-all focus:outline-none focus:ring-2 focus:ring-[#1D2B7B]/40 disabled:opacity-60 flex items-center justify-center gap-2"
         >
           {isSubmitting ? (
@@ -233,25 +248,24 @@ export const LoginPage: React.FC = () => {
         <div className="h-px flex-1 bg-[#E2E8F0]" />
       </div>
 
-      <div className="space-y-2">
-        <button
-          type="button"
-          onClick={() => handleSocialClick('google')}
-          className="w-full h-[39px] rounded-[10px] border border-[#D5DFED] bg-white hover:bg-[#F8FAFC] text-[#172033] text-[13px] font-medium transition-colors flex items-center justify-center gap-2.5 focus:outline-none focus:ring-2 focus:ring-[#1D2B7B]/20"
-        >
-          <GoogleLogo />
-          <span>Continue with Google</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleSocialClick('microsoft')}
-          className="w-full h-[39px] rounded-[10px] border border-[#D5DFED] bg-white hover:bg-[#F8FAFC] text-[#172033] text-[13px] font-medium transition-colors flex items-center justify-center gap-2.5 focus:outline-none focus:ring-2 focus:ring-[#1D2B7B]/20"
-        >
-          <MicrosoftLogo />
-          <span>Continue with Microsoft</span>
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={handleGoogleSignIn}
+        disabled={busy}
+        className="w-full h-[40px] rounded-[10px] border border-[#D5DFED] bg-white hover:bg-[#F8FAFC] text-[#172033] text-[13px] font-medium transition-colors flex items-center justify-center gap-2.5 focus:outline-none focus:ring-2 focus:ring-[#1D2B7B]/20 disabled:opacity-60"
+      >
+        {googleLoading ? (
+          <>
+            <span className="h-4 w-4 rounded-full border-2 border-[#1D2B7B] border-t-transparent animate-spin" />
+            <span>Connecting to Google...</span>
+          </>
+        ) : (
+          <>
+            <GoogleLogo />
+            <span>Continue with Google</span>
+          </>
+        )}
+      </button>
     </AuthLayout>
   );
 };

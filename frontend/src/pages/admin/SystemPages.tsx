@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Bell,
@@ -7,12 +7,10 @@ import {
   CalendarDays,
   CheckCircle2,
   ClipboardCheck,
-  KeyRound,
   RotateCcw,
   Save,
   Search,
   Sliders,
-  UserCircle,
 } from 'lucide-react';
 import { AppShell } from '../../components/layout/AppShell';
 import { SystemSectionLayout } from '../../components/layout/SystemSectionLayout';
@@ -113,7 +111,6 @@ interface SettingsState {
 }
 
 type SectionId =
-  | 'profile'
   | 'general'
   | 'calendar'
   | 'attendance'
@@ -127,12 +124,6 @@ const SECTIONS: Array<{
   icon: React.ComponentType<{ className?: string }>;
   resetKeys?: string[];
 }> = [
-  {
-    id: 'profile',
-    label: 'My Profile',
-    keywords: 'my profile full name phone mobile email role username account password',
-    icon: UserCircle,
-  },
   {
     id: 'general',
     label: 'General Settings',
@@ -172,16 +163,11 @@ const SECTIONS: Array<{
 
 export const SettingsPage: React.FC = () => {
   const qc = useQueryClient();
-  const navigate = useNavigate();
-  const { user, logout, refreshProfile } = useAuth();
   const { showToast } = useToast();
   const { preferences, savePreferences } = usePreferences();
 
   const [activeSection, setActiveSection] = useState<SectionId>('general');
   const [searchQuery, setSearchQuery] = useState('');
-  const [profileName, setProfileName] = useState(user?.full_name || '');
-  const [profilePhone, setProfilePhone] = useState(user?.mobile_number || '');
-  const [savingProfile, setSavingProfile] = useState(false);
   const [form, setForm] = useState<SettingsState | null>(null);
   const [initialForm, setInitialForm] = useState<SettingsState | null>(null);
   const [workingDays, setWorkingDays] = useState<WorkingDayRow[]>([]);
@@ -214,29 +200,6 @@ export const SettingsPage: React.FC = () => {
   useEffect(() => {
     setPrefsDraft(preferences);
   }, [preferences]);
-
-  useEffect(() => {
-    if (user) {
-      setProfileName(user.full_name || '');
-      setProfilePhone(user.mobile_number || '');
-    }
-  }, [user]);
-
-  const handleSaveProfile = async () => {
-    setSavingProfile(true);
-    try {
-      await api.patch('/auth/me', {
-        full_name: profileName,
-        mobile_number: profilePhone || null,
-      });
-      await refreshProfile();
-      showToast('Profile updated successfully.', 'success');
-    } catch (err) {
-      showToast(extractErrorMessage(err), 'error');
-    } finally {
-      setSavingProfile(false);
-    }
-  };
 
   const isAcademyDirty = useMemo(() => {
     if (!form || !initialForm) return false;
@@ -702,97 +665,6 @@ export const SettingsPage: React.FC = () => {
                     </div>
                   </div>
                 ))}
-              </div>
-            </div>
-          )}
-
-          {/* 0. MY PROFILE */}
-          {activeSection === 'profile' && (
-            <div className="space-y-5">
-              <div className="border-b border-borderSoft pb-3 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-bold text-navy">My Profile</h2>
-                  <p className="text-xs text-muted">Update your personal administrator details and contact information.</p>
-                </div>
-                <span className="inline-flex items-center rounded-full bg-[#EAF0FF] px-3 py-1 text-[11px] font-semibold text-[#1D2B7B]">
-                  {user?.role_display_name || 'Administrator'}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-4 rounded-xl border border-borderSoft bg-slate-50/70 p-4">
-                <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-[#1D2B7B] to-[#13B5B1] text-white flex items-center justify-center text-lg font-bold shadow-xs shrink-0">
-                  {(user?.full_name || 'AD')
-                    .split(' ')
-                    .slice(0, 2)
-                    .map((p) => p[0])
-                    .join('')
-                    .toUpperCase()}
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-ink truncate">{user?.full_name}</p>
-                  <p className="text-xs text-muted truncate">{user?.email}</p>
-                  <p className="text-[11px] text-muted mt-0.5">Username: <span className="font-mono text-ink">{user?.username}</span></p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-ink mb-1">Full Name</label>
-                  <input
-                    type="text"
-                    value={profileName}
-                    onChange={(e) => setProfileName(e.target.value)}
-                    required
-                    className="w-full h-10 px-3 rounded-lg border border-borderSoft text-sm bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-ink mb-1">Mobile Number</label>
-                  <input
-                    type="tel"
-                    value={profilePhone}
-                    onChange={(e) => setProfilePhone(e.target.value)}
-                    placeholder="+91 9876543210"
-                    className="w-full h-10 px-3 rounded-lg border border-borderSoft text-sm bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-ink mb-1">Email Address</label>
-                  <input
-                    type="email"
-                    value={user?.email || ''}
-                    disabled
-                    className="w-full h-10 px-3 rounded-lg border border-borderSoft bg-slate-50 text-sm text-muted"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-ink mb-1">Role</label>
-                  <input
-                    type="text"
-                    value={user?.role_display_name || ''}
-                    disabled
-                    className="w-full h-10 px-3 rounded-lg border border-borderSoft bg-slate-50 text-sm text-muted"
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-borderSoft">
-                <button
-                  type="button"
-                  onClick={() => navigate('/change-password')}
-                  className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-borderSoft bg-white text-xs font-semibold text-ink hover:bg-slate-50"
-                >
-                  <KeyRound className="h-3.5 w-3.5" /> Change Password
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveProfile}
-                  disabled={savingProfile || !profileName.trim()}
-                  className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-[#1D2B7B] hover:bg-[#162361] text-white text-xs font-semibold disabled:opacity-50"
-                >
-                  <Save className="h-3.5 w-3.5" />
-                  {savingProfile ? 'Saving Profile...' : 'Save Profile'}
-                </button>
               </div>
             </div>
           )}

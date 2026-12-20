@@ -145,13 +145,10 @@ export const TRAINER_NAV_CATEGORIES: AdminNavCategory[] = [
     directTo: '/trainer/reports',
   },
   {
-    id: 'account',
-    label: 'Account',
-    icon: UserCircle,
-    items: [
-      { label: 'Notifications', to: '/notifications', icon: Bell },
-      { label: 'My Profile', to: '/profile', icon: UserCircle },
-    ],
+    id: 'notifications',
+    label: 'Notifications',
+    icon: Bell,
+    directTo: '/notifications',
   },
 ];
 
@@ -190,12 +187,6 @@ export const LEARNER_NAV_CATEGORIES: AdminNavCategory[] = [
     label: 'Notifications',
     icon: Bell,
     directTo: '/notifications',
-  },
-  {
-    id: 'profile',
-    label: 'My Profile',
-    icon: UserCircle,
-    directTo: '/profile',
   },
 ];
 

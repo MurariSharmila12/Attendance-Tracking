@@ -9,9 +9,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  Download,
-  Eye,
-  FileUp,
   Plane,
   XCircle,
 } from 'lucide-react';
@@ -35,9 +32,16 @@ import {
   ErrorState,
   SlideOverDrawer,
 } from '../../components/common/Feedback';
+import {
+  LeaveFilters,
+  LeaveHistoryTable,
+  LeaveItem,
+  LeaveReasonModal,
+  LeaveRequestForm,
+} from '../../components/leaves';
 import { useToast } from '../../components/common/ToastProvider';
 import { useAuth } from '../../context/AuthContext';
-import { api, extractErrorMessage, getApiBaseUrl, STORAGE_ACCESS_KEY } from '../../services/api';
+import { api, extractErrorMessage } from '../../services/api';
 import { AttendanceMetrics } from '../../types';
 import { formatDateTime, formatReadableDate, todayISTString } from '../../utils/date';
 
@@ -461,168 +465,15 @@ export const AttendanceCalendarPage: React.FC = () => {
 export const ApplyLeavePage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const qc = useQueryClient();
-  const { showToast } = useToast();
-  const today = todayISTString();
-
-  const [leaveType, setLeaveType] = useState<'full_day' | 'half_day'>('full_day');
-  const [halfDaySession, setHalfDaySession] = useState<'first_half' | 'second_half'>('first_half');
-  const [fromDate, setFromDate] = useState(today);
-  const [toDate, setToDate] = useState(today);
-  const [reason, setReason] = useState('');
-  const [file, setFile] = useState<File | null>(null);
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-
-  const estimatedDays = useMemo(() => {
-    if (leaveType === 'half_day') return 0.5;
-    if (!fromDate || !toDate || toDate < fromDate) return 0;
-    const diff = (new Date(`${toDate}T00:00:00`).getTime() - new Date(`${fromDate}T00:00:00`).getTime()) / 86400000;
-    return Math.floor(diff) + 1;
-  }, [leaveType, fromDate, toDate]);
-
-  const handleSubmit = async () => {
-    setSubmitting(true);
-    try {
-      const fd = new FormData();
-      fd.append('leave_type', leaveType);
-      fd.append('from_date', fromDate);
-      fd.append('to_date', leaveType === 'half_day' ? fromDate : toDate);
-      fd.append('reason', reason);
-      if (leaveType === 'half_day') fd.append('half_day_session', halfDaySession);
-      if (file) fd.append('document', file);
-
-      await api.post('/leaves', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
-      showToast('Your leave application has been submitted for review.', 'success');
-      qc.invalidateQueries({ queryKey: ['my-leaves'] });
-      qc.invalidateQueries({ queryKey: ['learner-dashboard'] });
-      navigate('/learner/leaves');
-    } catch (err) {
-      showToast(extractErrorMessage(err), 'error');
-    } finally {
-      setSubmitting(false);
-      setConfirmOpen(false);
-    }
-  };
 
   return (
-    <AppShell title="Apply for Leave" breadcrumbs={[{ label: 'Leave & Account' }, { label: 'Apply for Leave' }]}>
-      <div className="max-w-2xl card-surface p-6 space-y-5">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl bg-slate-50 border border-borderSoft p-4 text-xs">
-          <div><span className="text-muted block">Learner Name</span><strong className="text-ink">{user?.full_name}</strong></div>
-          <div><span className="text-muted block">Learner ID</span><strong className="text-navy font-mono">{user?.learner_code}</strong></div>
-          <div><span className="text-muted block">Active Batch</span><strong className="text-ink">{user?.active_batch_name || 'Unassigned'}</strong></div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-semibold text-ink mb-1">Leave Type</label>
-            <select
-              value={leaveType}
-              onChange={(e) => {
-                const v = e.target.value as 'full_day' | 'half_day';
-                setLeaveType(v);
-                if (v === 'half_day') setToDate(fromDate);
-              }}
-              className="w-full h-10 px-3 rounded-lg border border-borderSoft text-sm bg-white"
-            >
-              <option value="full_day">Full Day</option>
-              <option value="half_day">Half Day</option>
-            </select>
-          </div>
-          {leaveType === 'half_day' && (
-            <div>
-              <label className="block text-xs font-semibold text-ink mb-1">Half-Day Session</label>
-              <select value={halfDaySession} onChange={(e) => setHalfDaySession(e.target.value as 'first_half' | 'second_half')} className="w-full h-10 px-3 rounded-lg border border-borderSoft text-sm bg-white">
-                <option value="first_half">First Half (Morning)</option>
-                <option value="second_half">Second Half (Afternoon)</option>
-              </select>
-            </div>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-semibold text-ink mb-1">From Date</label>
-            <input
-              type="date"
-              value={fromDate}
-              onChange={(e) => {
-                setFromDate(e.target.value);
-                if (leaveType === 'half_day' || toDate < e.target.value) setToDate(e.target.value);
-              }}
-              className="w-full h-10 px-3 rounded-lg border border-borderSoft text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-ink mb-1">To Date</label>
-            <input
-              type="date"
-              disabled={leaveType === 'half_day'}
-              min={fromDate}
-              value={leaveType === 'half_day' ? fromDate : toDate}
-              onChange={(e) => setToDate(e.target.value)}
-              className="w-full h-10 px-3 rounded-lg border border-borderSoft text-sm disabled:bg-slate-50"
-            />
-          </div>
-        </div>
-
-        <div className="rounded-xl bg-lightBlueBg px-4 py-2.5 text-xs font-medium text-navy">
-          Estimated Calendar Span: <strong>{estimatedDays}</strong> day(s) (holidays & non-working days are automatically excluded on submission)
-        </div>
-
-        <div>
-          <label className="block text-xs font-semibold text-ink mb-1">Reason for Leave</label>
-          <textarea
-            rows={4}
-            required
-            minLength={3}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="Describe your reason clearly..."
-            className="w-full rounded-xl border border-borderSoft p-3 text-sm"
-          />
-        </div>
-
-        <div>
-          <label className="block text-xs font-semibold text-ink mb-1">Supporting Document (Optional — PDF, PNG, JPG)</label>
-          <label className="flex items-center gap-3 rounded-xl border border-dashed border-borderSoft p-3 cursor-pointer hover:bg-slate-50 text-xs text-muted">
-            <FileUp className="h-4 w-4 text-academic" />
-            <span>{file ? file.name : 'Choose a file to attach...'}</span>
-            <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={(e) => setFile(e.target.files?.[0] || null)} className="hidden" />
-          </label>
-        </div>
-
-        <div className="flex flex-wrap justify-end gap-2 pt-2">
-          <button type="button" onClick={() => navigate('/learner/leaves')} className="rounded-xl border border-borderSoft px-4 py-2 text-sm font-medium">
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={() => { setReason(''); setFile(null); setFromDate(today); setToDate(today); }}
-            className="rounded-xl border border-borderSoft px-4 py-2 text-sm font-medium"
-          >
-            Reset Form
-          </button>
-          <button
-            type="button"
-            disabled={reason.trim().length < 3 || estimatedDays <= 0}
-            onClick={() => setConfirmOpen(true)}
-            className="rounded-xl bg-academic px-5 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-          >
-            Submit Application
-          </button>
-        </div>
-      </div>
-
-      <ConfirmDialog
-        open={confirmOpen}
-        title="Submit Leave Application"
-        message={`Submit ${leaveType.replace('_', ' ')} leave from ${fromDate} to ${leaveType === 'half_day' ? fromDate : toDate} for review?`}
-        confirmLabel="Submit"
-        loading={submitting}
-        onCancel={() => setConfirmOpen(false)}
-        onConfirm={handleSubmit}
+    <AppShell title="Leave Request" breadcrumbs={[{ label: 'Leave' }, { label: 'Leave Request' }]}>
+      <LeaveRequestForm
+        applicantName={user?.full_name}
+        applicantCode={user?.learner_code ?? undefined}
+        batchName={user?.active_batch_name ?? undefined}
+        onSuccess={() => navigate('/learner/leaves')}
+        onCancel={() => navigate('/learner/leaves')}
       />
     </AppShell>
   );
@@ -631,17 +482,25 @@ export const ApplyLeavePage: React.FC = () => {
 export const MyLeaveApplicationsPage: React.FC = () => {
   const qc = useQueryClient();
   const { showToast } = useToast();
+  const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [leaveTypeFilter, setLeaveTypeFilter] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState<any | null>(null);
+  const [reasonItem, setReasonItem] = useState<LeaveItem | null>(null);
   const [cancelId, setCancelId] = useState<number | null>(null);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['my-leaves', statusFilter, page],
+    queryKey: ['my-leaves', search, statusFilter, leaveTypeFilter, fromDate, toDate, page],
     queryFn: async () => {
       const p = new URLSearchParams({ page: String(page), page_size: '20' });
+      if (search.trim()) p.set('search', search.trim());
       if (statusFilter) p.set('status', statusFilter);
-      return (await api.get(`/leaves?${p}`)).data;
+      if (leaveTypeFilter) p.set('leave_type', leaveTypeFilter);
+      if (fromDate) p.set('from_date', fromDate);
+      if (toDate) p.set('to_date', toDate);
+      return (await api.get<{ items: LeaveItem[]; total: number }>(`/leaves?${p}`)).data;
     },
   });
 
@@ -651,7 +510,7 @@ export const MyLeaveApplicationsPage: React.FC = () => {
       await api.post(`/leaves/${cancelId}/cancel`);
       showToast('Pending leave request cancelled.', 'success');
       setCancelId(null);
-      setSelected(null);
+      setReasonItem(null);
       qc.invalidateQueries({ queryKey: ['my-leaves'] });
       qc.invalidateQueries({ queryKey: ['learner-dashboard'] });
     } catch (err) {
@@ -659,96 +518,69 @@ export const MyLeaveApplicationsPage: React.FC = () => {
     }
   };
 
-  const downloadDoc = async (leaveId: number, docId: number, filename: string) => {
-    const token = localStorage.getItem(STORAGE_ACCESS_KEY);
-    const res = await fetch(`${getApiBaseUrl()}/leaves/${leaveId}/documents/${docId}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
+  const resetFilters = () => {
+    setSearch('');
+    setStatusFilter('');
+    setLeaveTypeFilter('');
+    setFromDate('');
+    setToDate('');
+    setPage(1);
   };
 
-  const columns: ColumnDef<any>[] = [
-    { key: 'type', header: 'Type', render: (r) => <span className="text-xs font-semibold capitalize">{r.leave_type.replace('_', ' ')} ({r.leave_days}d)</span> },
-    { key: 'dates', header: 'Dates', render: (r) => <span className="text-xs tabular-nums">{formatReadableDate(r.from_date)}{r.from_date !== r.to_date ? ` → ${formatReadableDate(r.to_date)}` : ''}</span> },
-    { key: 'reason', header: 'Reason', render: (r) => <span className="text-xs text-muted line-clamp-1 max-w-xs">{r.reason}</span> },
-    { key: 'sub', header: 'Submitted', render: (r) => <span className="text-xs text-muted">{formatDateTime(r.submitted_at)}</span> },
-    { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
-    {
-      key: 'act',
-      header: 'Actions',
-      render: (r) => (
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={() => setSelected(r)} className="inline-flex items-center gap-1 rounded-lg bg-lightBlueBg px-2.5 py-1 text-xs font-semibold text-academic">
-            <Eye className="h-3.5 w-3.5" /> Details
-          </button>
-          {r.status === 'pending' && (
-            <button type="button" onClick={() => setCancelId(r.id)} className="rounded-lg border border-red-200 px-2.5 py-1 text-xs font-semibold text-[#DC2626] hover:bg-red-50">
-              Cancel
-            </button>
-          )}
-        </div>
-      ),
-    },
-  ];
-
   return (
-    <AppShell title="My Leave Applications" breadcrumbs={[{ label: 'Leave & Account' }, { label: 'My Leave Applications' }]}>
-      <div className="card-surface p-4 flex items-center justify-between gap-3">
-        <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }} className="h-10 rounded-lg border border-borderSoft px-3 text-sm bg-white">
-          <option value="">All Statuses</option>
-          <option value="pending">Pending</option>
-          <option value="approved">Approved</option>
-          <option value="rejected">Rejected</option>
-          <option value="cancelled">Cancelled</option>
-        </select>
-      </div>
+    <AppShell
+      title="Leave History"
+      breadcrumbs={[{ label: 'Leave' }, { label: 'Leave History' }]}
+    >
+      <LeaveFilters
+        search={search}
+        onSearchChange={(v) => {
+          setSearch(v);
+          setPage(1);
+        }}
+        searchPlaceholder="Search Request ID or reason..."
+        statusFilter={statusFilter}
+        onStatusChange={(v) => {
+          setStatusFilter(v);
+          setPage(1);
+        }}
+        leaveTypeFilter={leaveTypeFilter}
+        onLeaveTypeChange={(v) => {
+          setLeaveTypeFilter(v);
+          setPage(1);
+        }}
+        fromDate={fromDate}
+        onFromDateChange={(v) => {
+          setFromDate(v);
+          setPage(1);
+        }}
+        toDate={toDate}
+        onToDateChange={(v) => {
+          setToDate(v);
+          setPage(1);
+        }}
+        onReset={resetFilters}
+      />
 
       {isLoading ? (
         <CardSkeleton rows={5} />
       ) : isError ? (
         <ErrorState message={extractErrorMessage(error)} onRetry={() => refetch()} />
       ) : (
-        <DataTable columns={columns} data={data?.items || []} total={data?.total || 0} page={page} pageSize={20} onPageChange={setPage} rowKey={(r) => r.id} />
+        <LeaveHistoryTable
+          mode="history"
+          items={data?.items || []}
+          total={data?.total || 0}
+          page={page}
+          pageSize={20}
+          onPageChange={setPage}
+          showApplicant={false}
+          onViewReason={(item) => setReasonItem(item)}
+          onCancelPending={(id) => setCancelId(id)}
+        />
       )}
 
-      <SlideOverDrawer open={Boolean(selected)} onClose={() => setSelected(null)} title="Leave Application Details">
-        {selected && (
-          <div className="space-y-4 text-xs">
-            <div className="rounded-xl bg-slate-50 border border-borderSoft p-4 space-y-2">
-              <div className="flex justify-between"><span className="text-muted">Status</span><StatusBadge status={selected.status} /></div>
-              <div className="flex justify-between"><span className="text-muted">Dates</span><span className="font-semibold">{formatReadableDate(selected.from_date)} → {formatReadableDate(selected.to_date)}</span></div>
-              <div className="flex justify-between"><span className="text-muted">Duration</span><span className="font-semibold">{selected.leave_days} day(s)</span></div>
-            </div>
-            <div>
-              <p className="font-semibold text-muted uppercase mb-1">Reason</p>
-              <p className="rounded-xl border border-borderSoft p-3 text-sm text-ink">{selected.reason}</p>
-            </div>
-            {selected.reviewer_remarks && (
-              <div>
-                <p className="font-semibold text-muted uppercase mb-1">Reviewer Remarks</p>
-                <p className="rounded-xl border border-borderSoft p-3 text-sm text-ink">{selected.reviewer_remarks}</p>
-              </div>
-            )}
-            {selected.documents?.length > 0 && (
-              <div className="space-y-1.5">
-                <p className="font-semibold text-muted uppercase">Supporting Document</p>
-                {selected.documents.map((d: { id: number; original_filename: string }) => (
-                  <button key={d.id} type="button" onClick={() => downloadDoc(selected.id, d.id, d.original_filename)} className="w-full flex items-center justify-between rounded-xl border border-borderSoft px-3 py-2 font-medium text-academic hover:bg-lightBlueBg">
-                    <span>{d.original_filename}</span>
-                    <Download className="h-4 w-4" />
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </SlideOverDrawer>
+      <LeaveReasonModal item={reasonItem} onClose={() => setReasonItem(null)} />
 
       <ConfirmDialog
         open={Boolean(cancelId)}

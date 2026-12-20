@@ -11,6 +11,10 @@ class LoginRequest(BaseModel):
     remember_me: bool = False
 
 
+class FirebaseGoogleLoginRequest(BaseModel):
+    id_token: str = Field(..., min_length=20, description="Firebase ID token from Google Sign-In")
+
+
 class RefreshRequest(BaseModel):
     refresh_token: str = Field(..., min_length=10)
 

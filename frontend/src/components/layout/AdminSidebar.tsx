@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, ChevronLeft, ChevronRight, LogOut, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, LogOut, UserCircle, X } from 'lucide-react';
 import { BrandLogo } from '../common/BrandLogo';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
@@ -38,7 +38,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         : ADMIN_NAV_CATEGORIES;
   const navLabel =
     role === 'trainer' ? 'Trainer' : role === 'learner' ? 'Learner' : 'Administrator';
-  const displayName = user?.role === 'admin' ? 'Administrator' : (user?.full_name || '');
 
   const findActiveExpandableId = (pathname: string): string | null => {
     const match = NAV.find((c) => !c.directTo && c.items && isCategoryActive(c, pathname));
@@ -236,18 +235,34 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         {renderNavList(isMobile)}
       </nav>
 
-      <div className="border-t border-white/10 p-3 shrink-0">
-        {(!collapsed || isMobile) && user && (
-          <div className="mb-2 rounded-[10px] bg-white/5 px-3 py-2">
-            <p className="text-xs font-semibold text-white truncate">{displayName}</p>
-            <p className="text-[11px] text-[#C6D4F0]/80 truncate">{user.role_display_name}</p>
-          </div>
-        )}
+      <div className="border-t border-white/10 p-3 shrink-0 space-y-1">
+        <Link
+          to="/profile"
+          onClick={() => {
+            if (isMobile) onCloseMobile();
+          }}
+          title={collapsed && !isMobile ? 'My Profile' : undefined}
+          aria-current={location.pathname === '/profile' ? 'page' : undefined}
+          className={`relative flex items-center gap-2.5 rounded-[10px] px-2.5 h-[40px] text-[13.5px] font-medium transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-[#13B5B1]/60 ${
+            location.pathname === '/profile'
+              ? 'bg-[#1D2B7B] text-white shadow-sm'
+              : 'text-[#C6D4F0] hover:bg-white/10 hover:text-white'
+          } ${collapsed && !isMobile ? 'justify-center px-0' : ''}`}
+        >
+          {location.pathname === '/profile' && (!collapsed || isMobile) && (
+            <span
+              aria-hidden="true"
+              className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#13B5B1]"
+            />
+          )}
+          <UserCircle className="h-[18px] w-[18px] shrink-0" />
+          {(!collapsed || isMobile) && <span>My Profile</span>}
+        </Link>
         <button
           type="button"
           onClick={logout}
           title={collapsed && !isMobile ? 'Logout' : undefined}
-          className={`w-full flex items-center gap-2.5 rounded-[10px] px-3 py-2 text-[13.5px] font-medium text-[#C6D4F0] hover:bg-red-500/20 hover:text-red-200 transition focus:outline-none focus:ring-2 focus:ring-red-400/50 ${
+          className={`w-full flex items-center gap-2.5 rounded-[10px] px-2.5 h-[40px] text-[13.5px] font-medium text-[#C6D4F0] hover:bg-red-500/20 hover:text-red-200 transition focus:outline-none focus:ring-2 focus:ring-red-400/50 ${
             collapsed && !isMobile ? 'justify-center px-0' : ''
           }`}
         >

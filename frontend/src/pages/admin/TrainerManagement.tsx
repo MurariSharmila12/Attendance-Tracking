@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Plus, Power, Search } from 'lucide-react';
+import { GitBranch, Pencil, Plus, Power, Search, X } from 'lucide-react';
 import { AppShell } from '../../components/layout/AppShell';
 import { DataTable, ColumnDef } from '../../components/tables/DataTable';
 import { StatusBadge } from '../../components/common/StatusBadge';
-import { CardSkeleton, ErrorState, Modal } from '../../components/common/Feedback';
+import { CardSkeleton, ConfirmDialog, ErrorState, Modal } from '../../components/common/Feedback';
 import { useToast } from '../../components/common/ToastProvider';
 import { api, extractErrorMessage } from '../../services/api';
 import { todayISTString } from '../../utils/date';
@@ -32,6 +33,11 @@ export const TrainerManagement: React.FC = () => {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<TrainerRow | null>(null);
   const [saving, setSaving] = useState(false);
+  const [unassignTarget, setUnassignTarget] = useState<{
+    trainer: TrainerRow;
+    batch: { batch_id: number; name: string };
+  } | null>(null);
+  const [unassigning, setUnassigning] = useState(false);
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -116,6 +122,29 @@ export const TrainerManagement: React.FC = () => {
     }
   };
 
+  const handleUnassign = async () => {
+    if (!unassignTarget) return;
+    setUnassigning(true);
+    try {
+      await api.delete(
+        `/trainers/${unassignTarget.trainer.id}/batches/${unassignTarget.batch.batch_id}`
+      );
+      showToast(
+        `Removed ${unassignTarget.trainer.full_name} from ${unassignTarget.batch.name}.`,
+        'success'
+      );
+      setUnassignTarget(null);
+      qc.invalidateQueries({ queryKey: ['trainers'] });
+      qc.invalidateQueries({ queryKey: ['batches'] });
+      qc.invalidateQueries({ queryKey: ['assignment-history'] });
+      qc.invalidateQueries({ queryKey: ['admin-dashboard'] });
+    } catch (err) {
+      showToast(extractErrorMessage(err), 'error');
+    } finally {
+      setUnassigning(false);
+    }
+  };
+
   const columns: ColumnDef<TrainerRow>[] = [
     { key: 'code', header: 'Trainer ID', render: (r) => <span className="font-mono text-xs font-semibold text-navy">{r.trainer_code}</span> },
     {
@@ -134,15 +163,27 @@ export const TrainerManagement: React.FC = () => {
       header: 'Assigned Batches',
       render: (r) =>
         r.assigned_batches.length ? (
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-1.5">
             {r.assigned_batches.map((b) => (
-              <span key={b.batch_id} className="rounded-md bg-lightBlueBg px-2 py-0.5 text-[11px] font-medium text-navy">
-                {b.name}
+              <span
+                key={b.batch_id}
+                className="inline-flex items-center gap-1 rounded-md bg-lightBlueBg pl-2 pr-1 py-0.5 text-[11px] font-medium text-navy border border-blue-100"
+              >
+                <span>{b.name}</span>
+                <button
+                  type="button"
+                  onClick={() => setUnassignTarget({ trainer: r, batch: b })}
+                  title={`Remove Assignment (${b.name})`}
+                  aria-label={`Remove Assignment ${b.name}`}
+                  className="rounded p-0.5 text-navy/70 hover:bg-red-100 hover:text-[#DC2626] transition"
+                >
+                  <X className="h-3 w-3" />
+                </button>
               </span>
             ))}
           </div>
         ) : (
-          <span className="text-xs text-muted">None</span>
+          <span className="text-xs text-muted">Unassigned</span>
         ),
     },
     { key: 'learners', header: 'Learners', render: (r) => <span className="font-semibold tabular-nums">{r.learner_count}</span> },
@@ -203,13 +244,21 @@ export const TrainerManagement: React.FC = () => {
             <option value="inactive">Inactive</option>
           </select>
         </div>
-        <button
-          type="button"
-          onClick={openCreate}
-          className="inline-flex items-center gap-2 rounded-xl bg-academic px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
-        >
-          <Plus className="h-4 w-4" /> Add Trainer
-        </button>
+        <div className="flex items-center gap-2">
+          <Link
+            to="/admin/assignments"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-borderSoft bg-white px-3.5 py-2.5 text-sm font-medium text-ink hover:bg-slate-50"
+          >
+            <GitBranch className="h-4 w-4 text-academic" /> Assign Batch
+          </Link>
+          <button
+            type="button"
+            onClick={openCreate}
+            className="inline-flex items-center gap-2 rounded-xl bg-academic px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+          >
+            <Plus className="h-4 w-4" /> Add Trainer
+          </button>
+        </div>
       </div>
 
       {isLoading ? (
@@ -268,6 +317,21 @@ export const TrainerManagement: React.FC = () => {
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(unassignTarget)}
+        title="Remove Batch Assignment"
+        message={
+          unassignTarget
+            ? `Are you sure you want to remove Trainer ${unassignTarget.trainer.trainer_code} (${unassignTarget.trainer.full_name}) from Batch ${unassignTarget.batch.name}? The trainer will no longer be assigned to this batch.`
+            : ''
+        }
+        confirmLabel="Confirm Removal"
+        variant="danger"
+        loading={unassigning}
+        onCancel={() => setUnassignTarget(null)}
+        onConfirm={handleUnassign}
+      />
     </AppShell>
   );
 };

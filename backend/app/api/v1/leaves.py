@@ -41,6 +41,7 @@ async def apply_leave(
 @router.get("")
 def list_leaves(
     status: Optional[str] = None,
+    leave_type: Optional[str] = None,
     batch_id: Optional[int] = None,
     learner_id: Optional[int] = None,
     from_date: Optional[date] = None,
@@ -55,6 +56,7 @@ def list_leaves(
         db,
         current_user,
         status=status,
+        leave_type=leave_type,
         batch_id=batch_id,
         learner_id=learner_id,
         from_date=from_date,

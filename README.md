@@ -4,9 +4,11 @@ A centralized, enterprise-grade, role-based **Attendance and Leave Tracking** we
 
 ---
 
-## Key Features
-- **Centralized Authentication & RBAC:** Single login page with Argon2id password hashing, HS256 JWT access + rotating refresh tokens, Remember Me, rate limiting, inactive account blocking, and object-level backend authorization for Administrator, Trainer, and Learner roles.
-- **Administrator Module:** Real-time MySQL dashboard (8 KPIs + 4 Recharts visualizations), Course & Batch CRUD, Trainer & Learner management, Trainer/Learner batch assignments & atomic learner transfers (preserving historical attendance/leaves), Holiday & configurable Working-Day calendar, Attendance Audit Trail, and Academy Policy Settings.
+## Problem Statement & Key Features
+Calibo AI Academy runs multiple technical training batches concurrently. Manual attendance tracking leads to fragmented records, calculation errors on leaves/holidays, and lack of auditability. This platform centralizes attendance, leave approvals, and reporting under strict role-based access control.
+
+- **Centralized Authentication & RBAC:** Single login page with Argon2id password hashing, HS256 JWT access + rotating refresh tokens, Firebase Google Sign-In (`POST /api/v1/auth/firebase/google`), Remember Me, rate limiting, inactive account blocking, and object-level backend authorization for Administrator, Trainer, and Learner roles.
+- **Administrator Module:** Real-time MySQL dashboard (8 KPIs + Attendance Trends & Batch-wise Comparison charts), Course & Batch CRUD, Trainer & Learner management (including batch unassign), Batch assignments & atomic learner transfers (preserving historical attendance/leaves), Holiday & configurable Working-Day calendar, Attendance Analytics, Audit Trail, and Academy Policy Settings.
 - **Trainer Module:** Scoped access strictly to assigned batches, interactive Daily Attendance Marking (`Present`, `Absent`, `Late`, locked `On Leave`, `Mark All Present`, idempotent transactions), audited corrections within the configured window, leave review, and batch reports.
 - **Learner Module:** Personal dashboard with circular progress indicator, configurable attendance threshold alerts, Interactive Monthly Attendance Calendar with clickable day drawer, Full-Day / Half-Day leave application with optional file upload, pending leave cancellation, and notifications.
 - **Single-Source Attendance Calculation Engine:** Implements `((Present + Late) / Countable Working Days) × 100` where `Countable Working Days = Eligible Working Days - Approved Leave Days`. Returns `90.00%` for the BRD validation case (`22` working, `16` Present, `2` Late, `2` Absent, `2` Approved Leave) and `N/A` when countable days equal zero.
@@ -60,7 +62,9 @@ attendance-tracking/
 ├── database/
 │   ├── schema/schema.sql     # Exported MySQL 8.0 DDL for all 23 tables
 │   └── documentation/        # Data dictionary & relationship rules
-├── docs/                     # BRD checklist, Mermaid diagrams, API, deployment & demo guides
+├── docs/                     # BRD checklist, Mermaid drafts, screenshots & Stage B report
+├── project_deliverables/     # Complete 17 academic deliverables (UML, DFD, ER, Schema, API, UI, Demo, Checklist)
+├── understanding/            # 32-page Scenario Analysis PDF & HTML source
 ├── docker-compose.yml
 ├── start-backend.ps1
 ├── start-frontend.ps1
