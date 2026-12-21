@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { GitBranch, Pencil, Plus, Power, Search, X } from 'lucide-react';
+import { GitBranch, Pencil, Plus, Power, Search, Trash2, X } from 'lucide-react';
 import { AppShell } from '../../components/layout/AppShell';
 import { DataTable, ColumnDef } from '../../components/tables/DataTable';
 import { StatusBadge } from '../../components/common/StatusBadge';
@@ -27,12 +27,14 @@ export const TrainerManagement: React.FC = () => {
   const qc = useQueryClient();
   const { showToast } = useToast();
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('active');
   const [page, setPage] = useState(1);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<TrainerRow | null>(null);
   const [saving, setSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<TrainerRow | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [unassignTarget, setUnassignTarget] = useState<{
     trainer: TrainerRow;
     batch: { batch_id: number; name: string };
@@ -119,6 +121,24 @@ export const TrainerManagement: React.FC = () => {
       qc.invalidateQueries({ queryKey: ['trainers'] });
     } catch (err) {
       showToast(extractErrorMessage(err), 'error');
+    }
+  };
+
+  const handleDeleteTrainer = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const res = await api.delete<{ message?: string }>(`/trainers/${deleteTarget.id}`);
+      showToast(res.data?.message || 'Trainer deleted successfully.', 'success');
+      setDeleteTarget(null);
+      qc.invalidateQueries({ queryKey: ['trainers'] });
+      qc.invalidateQueries({ queryKey: ['batches'] });
+      qc.invalidateQueries({ queryKey: ['assignment-history'] });
+      qc.invalidateQueries({ queryKey: ['admin-dashboard'] });
+    } catch (err) {
+      showToast(extractErrorMessage(err), 'error');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -209,6 +229,16 @@ export const TrainerManagement: React.FC = () => {
           >
             <Power className="h-4 w-4" />
           </button>
+          <button
+            type="button"
+            onClick={() => setDeleteTarget(r)}
+            disabled={r.status === 'inactive'}
+            className="rounded-lg border border-borderSoft p-1.5 text-muted hover:text-[#DC2626] hover:bg-red-50 disabled:opacity-40 disabled:pointer-events-none"
+            title="Delete Trainer"
+            aria-label={`Delete Trainer ${r.full_name}`}
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
         </div>
       ),
     },
@@ -239,9 +269,9 @@ export const TrainerManagement: React.FC = () => {
             }}
             className="h-10 rounded-lg border border-borderSoft px-3 text-sm bg-white"
           >
-            <option value="">All Statuses</option>
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
+            <option value="">All Statuses</option>
           </select>
         </div>
         <div className="flex items-center gap-2">
@@ -317,6 +347,23 @@ export const TrainerManagement: React.FC = () => {
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete Trainer?"
+        message={
+          deleteTarget
+            ? `Are you sure you want to delete ${deleteTarget.full_name} (${deleteTarget.trainer_code})? This action may affect their batch assignments (${deleteTarget.assigned_batches.length} active) and access to the system. Historical attendance and batch records will be preserved.`
+            : ''
+        }
+        confirmLabel="Delete Trainer"
+        variant="danger"
+        loading={deleting}
+        onCancel={() => {
+          if (!deleting) setDeleteTarget(null);
+        }}
+        onConfirm={handleDeleteTrainer}
+      />
 
       <ConfirmDialog
         open={Boolean(unassignTarget)}

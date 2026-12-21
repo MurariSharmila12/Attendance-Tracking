@@ -7,10 +7,10 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationDomainError
 from app.core.security import hash_password
-from app.core.timezone import today_ist
+from app.core.timezone import today_ist, utc_now
 from app.models.academic import Batch, Course, Learner, LearnerBatch, Trainer, TrainerBatch
 from app.models.rbac import Role
-from app.models.user import User
+from app.models.user import RefreshToken, User
 from app.schemas.academic import (
     BatchCreate,
     BatchUpdate,
@@ -481,6 +481,62 @@ def set_trainer_status(db: Session, trainer_id: int, status: str, actor_id: int)
     log_activity(db, actor_id, "TRAINER_STATUS", "trainer", trainer.id, f"Changed trainer {trainer.trainer_code} status to {status}")
     db.commit()
     return _serialize_trainer(db, trainer)
+
+
+def delete_trainer(db: Session, trainer_id: int, actor_id: int) -> dict:
+    """Soft-delete (deactivate) a trainer safely, unassigning active batches while preserving all historical records."""
+    trainer = db.scalar(
+        select(Trainer)
+        .options(joinedload(Trainer.user))
+        .where(Trainer.id == trainer_id)
+        .with_for_update()
+    )
+    if not trainer:
+        raise NotFoundError("Trainer not found")
+    if trainer.status == "inactive" and trainer.user.status == "inactive":
+        raise ConflictError("Trainer has already been deleted or deactivated")
+
+    today = today_ist()
+    active_assignments = db.scalars(
+        select(TrainerBatch)
+        .where(TrainerBatch.trainer_id == trainer.id, TrainerBatch.is_active.is_(True))
+        .with_for_update()
+    ).all()
+    unassigned_count = 0
+    for tb in active_assignments:
+        tb.is_active = False
+        tb.assigned_to = today
+        unassigned_count += 1
+
+    trainer.status = "inactive"
+    trainer.user.status = "inactive"
+
+    now_utc = utc_now()
+    active_tokens = db.scalars(
+        select(RefreshToken).where(
+            RefreshToken.user_id == trainer.user_id,
+            RefreshToken.revoked_at.is_(None),
+        )
+    ).all()
+    for tok in active_tokens:
+        tok.revoked_at = now_utc
+
+    log_activity(
+        db,
+        actor_id,
+        "TRAINER_DELETED",
+        "trainer",
+        trainer.id,
+        f"Soft-deleted trainer {trainer.trainer_code} ({trainer.user.full_name}); unassigned {unassigned_count} active batch(es)",
+    )
+    db.commit()
+    return {
+        "id": trainer.id,
+        "trainer_code": trainer.trainer_code,
+        "status": "inactive",
+        "unassigned_batches": unassigned_count,
+        "message": "Trainer deleted successfully. Historical attendance and batch records were preserved.",
+    }
 
 
 # -------------------- LEARNERS --------------------

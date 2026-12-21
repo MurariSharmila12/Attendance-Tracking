@@ -28,6 +28,7 @@ import {
   MonthlyReportsPage,
 } from './pages/admin/ReportsPages';
 import { AuditLogsPage, SettingsPage } from './pages/admin/SystemPages';
+import { ApiDocumentationPage } from './pages/admin/ApiDocumentationPage';
 import { AttendanceAnalyticsPage } from './pages/admin/AttendanceAnalytics';
 import {
   MyBatchesPage,
@@ -82,6 +83,7 @@ export const App: React.FC = () => (
       <Route path="/admin/reports/analytics" element={<AttendanceAnalyticsPage />} />
       <Route path="/admin/audit-logs" element={<AuditLogsPage />} />
       <Route path="/admin/settings" element={<SettingsPage />} />
+      <Route path="/admin/api-docs" element={<ApiDocumentationPage />} />
     </Route>
 
     <Route element={<ProtectedRoute allowedRoles={['trainer']} />}>

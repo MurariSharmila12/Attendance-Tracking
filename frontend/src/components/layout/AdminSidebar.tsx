@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, ChevronLeft, ChevronRight, LogOut, UserCircle, X } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronLeft, ChevronRight, LogOut, UserCircle, X } from 'lucide-react';
 import { BrandLogo } from '../common/BrandLogo';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
@@ -236,6 +236,30 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       </nav>
 
       <div className="border-t border-white/10 p-3 shrink-0 space-y-1">
+        {role === 'admin' && (
+          <Link
+            to="/admin/api-docs"
+            onClick={() => {
+              if (isMobile) onCloseMobile();
+            }}
+            title={collapsed && !isMobile ? 'API Documentation' : undefined}
+            aria-current={location.pathname === '/admin/api-docs' ? 'page' : undefined}
+            className={`relative flex items-center gap-2.5 rounded-[10px] px-2.5 h-[40px] text-[13.5px] font-medium transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-[#13B5B1]/60 ${
+              location.pathname === '/admin/api-docs'
+                ? 'bg-[#1D2B7B] text-white shadow-sm'
+                : 'text-[#C6D4F0] hover:bg-white/10 hover:text-white'
+            } ${collapsed && !isMobile ? 'justify-center px-0' : ''}`}
+          >
+            {location.pathname === '/admin/api-docs' && (!collapsed || isMobile) && (
+              <span
+                aria-hidden="true"
+                className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#13B5B1]"
+              />
+            )}
+            <BookOpen className="h-[18px] w-[18px] shrink-0" />
+            {(!collapsed || isMobile) && <span>API Documentation</span>}
+          </Link>
+        )}
         <Link
           to="/profile"
           onClick={() => {
