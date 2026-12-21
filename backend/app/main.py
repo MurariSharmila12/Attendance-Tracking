@@ -1,10 +1,23 @@
 """FastAPI application entry point for Calibo AI Academy — Attendance Tracking."""
-from fastapi import FastAPI
+import jwt
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.api.v1.router import api_v1_router
 from app.core.config import settings
 from app.core.exceptions import register_exception_handlers
+from app.core.security import decode_access_token
+
+_DEMO_ALLOWED_MUTATIONS = {
+    "/api/v1/auth/login",
+    "/api/v1/auth/demo-login",
+    "/api/v1/auth/firebase/google",
+    "/api/v1/auth/logout",
+    "/api/v1/auth/refresh",
+    "/api/v1/auth/forgot-password",
+    "/api/v1/auth/reset-password",
+}
 
 
 def create_app() -> FastAPI:
@@ -19,6 +32,26 @@ def create_app() -> FastAPI:
         redoc_url="/redoc",
         openapi_url="/openapi.json",
     )
+
+    @app.middleware("http")
+    async def demo_read_only_middleware(request: Request, call_next):
+        if request.method in {"POST", "PUT", "PATCH", "DELETE"} and request.url.path not in _DEMO_ALLOWED_MUTATIONS:
+            auth_header = request.headers.get("Authorization", "")
+            if auth_header.startswith("Bearer "):
+                token = auth_header.split(" ", 1)[1].strip()
+                try:
+                    payload = decode_access_token(token)
+                    if payload.get("is_demo"):
+                        return JSONResponse(
+                            status_code=403,
+                            content={
+                                "detail": "Demo mode is read-only. Modifying records, approving leaves, or deleting users is disabled.",
+                                "error_code": "DEMO_READ_ONLY",
+                            },
+                        )
+                except jwt.PyJWTError:
+                    pass
+        return await call_next(request)
 
     app.add_middleware(
         CORSMiddleware,

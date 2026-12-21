@@ -41,6 +41,7 @@ def create_access_token(
     role: str,
     email: str,
     expires_minutes: Optional[int] = None,
+    extra_claims: Optional[Dict[str, Any]] = None,
 ) -> str:
     """Issue a signed JWT access token."""
     now = datetime.now(timezone.utc)
@@ -53,6 +54,8 @@ def create_access_token(
         "iat": int(now.timestamp()),
         "exp": int(exp.timestamp()),
     }
+    if extra_claims:
+        payload.update(extra_claims)
     return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
 

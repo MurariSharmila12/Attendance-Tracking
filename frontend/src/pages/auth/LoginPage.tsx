@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { AlertCircle, ArrowRight, Eye, EyeOff, Info, Lock, Mail } from 'lucide-react';
+import { AlertCircle, ArrowRight, Eye, EyeOff, GraduationCap, Info, Lock, Mail, ShieldCheck, UserCheck } from 'lucide-react';
 import { AuthLayout } from '../../components/layout/AuthLayout';
 import { useAuth } from '../../context/AuthContext';
 import { extractErrorMessage } from '../../services/api';
@@ -60,13 +60,14 @@ function mapFirebaseError(err: unknown): string {
 }
 
 export const LoginPage: React.FC = () => {
-  const { login, loginWithFirebaseGoogle, isAuthenticated, user, roleHomePath } = useAuth();
+  const { login, loginDemo, loginWithFirebaseGoogle, isAuthenticated, user, roleHomePath } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(searchParams.get('oauth_error'));
   const [firebaseNotice, setFirebaseNotice] = useState<string | null>(null);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [demoRoleLoading, setDemoRoleLoading] = useState<'admin' | 'trainer' | 'learner' | null>(null);
 
   const {
     register,
@@ -81,7 +82,22 @@ export const LoginPage: React.FC = () => {
     return <Navigate to={roleHomePath(user.role)} replace />;
   }
 
-  const busy = isSubmitting || googleLoading;
+  const busy = isSubmitting || googleLoading || demoRoleLoading !== null;
+
+  const handleDemoLogin = async (role: 'admin' | 'trainer' | 'learner') => {
+    if (busy) return;
+    setServerError(null);
+    setFirebaseNotice(null);
+    setDemoRoleLoading(role);
+    try {
+      const profile = await loginDemo(role);
+      navigate(roleHomePath(profile.role), { replace: true });
+    } catch (err) {
+      setServerError(extractErrorMessage(err));
+    } finally {
+      setDemoRoleLoading(null);
+    }
+  };
 
   const onSubmit = async (values: LoginFormValues) => {
     if (busy) return;
@@ -266,6 +282,41 @@ export const LoginPage: React.FC = () => {
           </>
         )}
       </button>
+
+      <div className="mt-3.5 pt-3 border-t border-[#E2E8F0]">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] text-center mb-2">
+          Explore Demo Version
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => handleDemoLogin('admin')}
+            className="inline-flex items-center justify-center gap-1.5 rounded-[9px] border border-[#D5DFED] bg-[#F8FAFC] hover:bg-[#EFF6FF] hover:border-[#1D2B7B]/40 px-2 py-2 text-[11.5px] font-semibold text-[#14244A] transition disabled:opacity-60"
+          >
+            <ShieldCheck className="h-3.5 w-3.5 text-[#1D2B7B] shrink-0" />
+            <span>{demoRoleLoading === 'admin' ? 'Loading...' : 'Explore as Administrator'}</span>
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => handleDemoLogin('trainer')}
+            className="inline-flex items-center justify-center gap-1.5 rounded-[9px] border border-[#D5DFED] bg-[#F8FAFC] hover:bg-[#EFF6FF] hover:border-[#087F9B]/40 px-2 py-2 text-[11.5px] font-semibold text-[#14244A] transition disabled:opacity-60"
+          >
+            <UserCheck className="h-3.5 w-3.5 text-[#087F9B] shrink-0" />
+            <span>{demoRoleLoading === 'trainer' ? 'Loading...' : 'Explore as Trainer'}</span>
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => handleDemoLogin('learner')}
+            className="inline-flex items-center justify-center gap-1.5 rounded-[9px] border border-[#D5DFED] bg-[#F8FAFC] hover:bg-[#EFF6FF] hover:border-[#11A9A6]/40 px-2 py-2 text-[11.5px] font-semibold text-[#14244A] transition disabled:opacity-60"
+          >
+            <GraduationCap className="h-3.5 w-3.5 text-[#11A9A6] shrink-0" />
+            <span>{demoRoleLoading === 'learner' ? 'Loading...' : 'Explore as Learner'}</span>
+          </button>
+        </div>
+      </div>
     </AuthLayout>
   );
 };

@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+
 export const ACADEMY_TIMEZONE = 'Asia/Kolkata';
 
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -69,4 +71,55 @@ export function todayAcademicDisplay(): string {
     month: 'long',
     year: 'numeric',
   }).format(new Date());
+}
+
+export function formatLiveISTClock(now: Date = new Date()): { dateText: string; timeText: string } {
+  const dateText = new Intl.DateTimeFormat('en-IN', {
+    timeZone: ACADEMY_TIMEZONE,
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(now);
+  const timeText = new Intl.DateTimeFormat('en-IN', {
+    timeZone: ACADEMY_TIMEZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true,
+  }).format(now);
+  return { dateText, timeText };
+}
+
+export function getISTYearMonth(now: Date = new Date()): { year: number; month: number } {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: ACADEMY_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+  }).formatToParts(now);
+  const y = Number(parts.find((p) => p.type === 'year')?.value || now.getFullYear());
+  const m = Number(parts.find((p) => p.type === 'month')?.value || now.getMonth() + 1);
+  return { year: y, month: m };
+}
+
+export function useLiveISTTime(intervalMs = 1000): { dateText: string; timeText: string; istDateString: string } {
+  const [now, setNow] = useState<Date>(() => new Date());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNow(new Date());
+    }, intervalMs);
+    return () => window.clearInterval(timer);
+  }, [intervalMs]);
+
+  const { dateText, timeText } = formatLiveISTClock(now);
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: ACADEMY_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now);
+  const istDateString = `${parts.find((p) => p.type === 'year')?.value}-${parts.find((p) => p.type === 'month')?.value}-${parts.find((p) => p.type === 'day')?.value}`;
+
+  return { dateText, timeText, istDateString };
 }

@@ -27,7 +27,7 @@ export const TrainerManagement: React.FC = () => {
   const qc = useQueryClient();
   const { showToast } = useToast();
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('active');
+  const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
 
   const [formOpen, setFormOpen] = useState(false);
@@ -119,6 +119,7 @@ export const TrainerManagement: React.FC = () => {
       await api.patch(`/trainers/${t.id}/status`, { status: next });
       showToast(`Trainer account marked ${next}.`, 'success');
       qc.invalidateQueries({ queryKey: ['trainers'] });
+      qc.invalidateQueries({ queryKey: ['admin-dashboard'] });
     } catch (err) {
       showToast(extractErrorMessage(err), 'error');
     }
@@ -232,8 +233,7 @@ export const TrainerManagement: React.FC = () => {
           <button
             type="button"
             onClick={() => setDeleteTarget(r)}
-            disabled={r.status === 'inactive'}
-            className="rounded-lg border border-borderSoft p-1.5 text-muted hover:text-[#DC2626] hover:bg-red-50 disabled:opacity-40 disabled:pointer-events-none"
+            className="rounded-lg border border-borderSoft p-1.5 text-muted hover:text-[#DC2626] hover:bg-red-50"
             title="Delete Trainer"
             aria-label={`Delete Trainer ${r.full_name}`}
           >
@@ -267,11 +267,12 @@ export const TrainerManagement: React.FC = () => {
               setStatusFilter(e.target.value);
               setPage(1);
             }}
+            aria-label="Trainer status filter"
             className="h-10 rounded-lg border border-borderSoft px-3 text-sm bg-white"
           >
+            <option value="">All</option>
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
-            <option value="">All Statuses</option>
           </select>
         </div>
         <div className="flex items-center gap-2">
@@ -353,10 +354,10 @@ export const TrainerManagement: React.FC = () => {
         title="Delete Trainer?"
         message={
           deleteTarget
-            ? `Are you sure you want to delete ${deleteTarget.full_name} (${deleteTarget.trainer_code})? This action may affect their batch assignments (${deleteTarget.assigned_batches.length} active) and access to the system. Historical attendance and batch records will be preserved.`
+            ? `Are you sure you want to delete this trainer (${deleteTarget.full_name} · ${deleteTarget.trainer_code})? This action may affect access to the trainer's account and cannot be reversed if permanent deletion is performed.`
             : ''
         }
-        confirmLabel="Delete Trainer"
+        confirmLabel="Confirm Delete"
         variant="danger"
         loading={deleting}
         onCancel={() => {

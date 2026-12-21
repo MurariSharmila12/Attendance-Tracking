@@ -1,10 +1,11 @@
 """Academic domain models: courses, batches, trainers, learners, trainer_batches, learner_batches."""
-from datetime import date
+from datetime import date, datetime
 
 from sqlalchemy import (
     BigInteger,
     Boolean,
     Date,
+    DateTime,
     Enum,
     ForeignKey,
     Index,
@@ -79,6 +80,7 @@ class Trainer(Base, TimestampMixin):
         default="active",
         server_default="active",
     )
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, default=None)
 
     user = relationship("User", back_populates="trainer_profile")
     batch_assignments = relationship("TrainerBatch", back_populates="trainer")

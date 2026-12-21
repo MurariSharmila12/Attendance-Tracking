@@ -99,6 +99,19 @@ export const TopBar: React.FC<TopBarProps> = ({ title, breadcrumbs, onOpenMobile
       </div>
 
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        {user?.is_demo && (
+          <div className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900">
+            <span>DEMO MODE</span>
+            <button
+              type="button"
+              onClick={logout}
+              className="rounded-md bg-amber-200/80 hover:bg-amber-300 px-1.5 py-0.5 text-[10px] font-semibold text-amber-950 transition"
+            >
+              Exit
+            </button>
+          </div>
+        )}
+
         {/* Notifications */}
         <div className="relative">
           <button

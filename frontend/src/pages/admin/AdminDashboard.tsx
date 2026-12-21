@@ -33,7 +33,7 @@ import {
 } from '../../components/charts/AttendanceCharts';
 import { useToast } from '../../components/common/ToastProvider';
 import { api, extractErrorMessage } from '../../services/api';
-import { formatDateTime, formatReadableDate } from '../../utils/date';
+import { formatDateTime, formatReadableDate, getISTYearMonth } from '../../utils/date';
 
 interface AdminDashboardData {
   academic_date: string;
@@ -87,10 +87,8 @@ export const AdminDashboard: React.FC = () => {
   const qc = useQueryClient();
   const { showToast } = useToast();
 
-  const now = new Date();
+  const { month: selMonth, year: selYear } = getISTYearMonth();
   const [trendRange, setTrendRange] = useState<'7d' | '30d' | 'monthly'>('30d');
-  const selMonth = now.getMonth() + 1;
-  const selYear = now.getFullYear();
   const [selectedLeaveId, setSelectedLeaveId] = useState<number | null>(null);
   const [decisionRemarks, setDecisionRemarks] = useState('');
   const [confirmDecision, setConfirmDecision] = useState<'approved' | 'rejected' | null>(null);

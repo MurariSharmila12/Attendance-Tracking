@@ -9,7 +9,7 @@ import { BatchComparisonChart } from '../../components/charts/AttendanceCharts';
 import { CardSkeleton, EmptyState, ErrorState } from '../../components/common/Feedback';
 import { useToast } from '../../components/common/ToastProvider';
 import { api, extractErrorMessage, getApiBaseUrl, STORAGE_ACCESS_KEY } from '../../services/api';
-import { todayISTString } from '../../utils/date';
+import { getISTYearMonth, todayISTString } from '../../utils/date';
 
 async function triggerReportDownload(
   params: URLSearchParams,
@@ -176,9 +176,9 @@ export const MonthlyReportsPage: React.FC<{
 }) => {
   const [searchParams] = useSearchParams();
   const { showToast } = useToast();
-  const now = new Date();
-  const [month, setMonth] = useState(now.getMonth() + 1);
-  const [year, setYear] = useState(now.getFullYear());
+  const initialYM = getISTYearMonth();
+  const [month, setMonth] = useState(initialYM.month);
+  const [year, setYear] = useState(initialYM.year);
   const [batchId, setBatchId] = useState(searchParams.get('batch_id') || '');
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState('learner_name');

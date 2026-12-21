@@ -16,7 +16,8 @@ from app.core.security import (
     verify_password,
 )
 from app.core.timezone import utc_now
-from app.models.academic import Batch, Course, LearnerBatch
+from app.models.academic import Batch, Course, Learner, LearnerBatch, Trainer
+from app.models.rbac import Role
 from app.models.user import PasswordResetToken, RefreshToken, User
 from app.schemas.auth import (
     ChangePasswordRequest,
@@ -60,6 +61,7 @@ def build_user_profile(db: Session, user: User) -> UserProfileResponse:
         role=user.role.name,
         role_display_name=user.role.display_name,
         status=user.status,
+        is_demo=bool(getattr(user, "_is_demo", False)),
         last_login_at=user.last_login_at,
         trainer_id=user.trainer_profile.id if user.trainer_profile else None,
         trainer_code=user.trainer_profile.trainer_code if user.trainer_profile else None,
@@ -123,6 +125,57 @@ def login_user(db: Session, payload: LoginRequest, ip_address: str | None = None
         access_token=access_token,
         refresh_token=raw_refresh,
         expires_in_minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES,
+        user=build_user_profile(db, user),
+    )
+
+
+def login_demo_role(db: Session, role_name: str, ip_address: str | None = None) -> TokenResponse:
+    """Issue a read-only demo JWT session for an active sample account of the requested role."""
+    stmt = (
+        select(User)
+        .join(Role, User.role_id == Role.id)
+        .options(
+            joinedload(User.role),
+            joinedload(User.trainer_profile),
+            joinedload(User.learner_profile),
+        )
+        .where(Role.name == role_name, User.status == "active")
+    )
+    if role_name == "trainer":
+        stmt = stmt.join(Trainer, Trainer.user_id == User.id).where(
+            Trainer.status == "active",
+            Trainer.deleted_at.is_(None),
+        )
+    elif role_name == "learner":
+        stmt = stmt.join(Learner, Learner.user_id == User.id).where(Learner.status == "active")
+
+    user = db.scalar(stmt.order_by(User.id.asc()))
+    if not user:
+        raise NotFoundError(f"No active demo account is available for role '{role_name}'")
+
+    setattr(user, "_is_demo", True)
+    log_activity(
+        db=db,
+        actor_id=user.id,
+        action="AUTH_DEMO_LOGIN",
+        entity_type="user",
+        entity_id=user.id,
+        summary=f"Started read-only demo session as {role_name}",
+        ip_address=ip_address,
+    )
+    db.commit()
+
+    access_token = create_access_token(
+        user_id=user.id,
+        role=user.role.name,
+        email=user.email,
+        expires_minutes=120,
+        extra_claims={"is_demo": True},
+    )
+    return TokenResponse(
+        access_token=access_token,
+        refresh_token="demo-session-readonly",
+        expires_in_minutes=120,
         user=build_user_profile(db, user),
     )
 
@@ -255,6 +308,57 @@ def login_user_by_verified_oauth_email(
         access_token=access_token,
         refresh_token=raw_refresh,
         expires_in_minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES,
+        user=build_user_profile(db, user),
+    )
+
+
+def login_demo_role(db: Session, role_name: str, ip_address: str | None = None) -> TokenResponse:
+    """Issue a read-only demo JWT session for an active sample account of the requested role."""
+    stmt = (
+        select(User)
+        .join(Role, User.role_id == Role.id)
+        .options(
+            joinedload(User.role),
+            joinedload(User.trainer_profile),
+            joinedload(User.learner_profile),
+        )
+        .where(Role.name == role_name, User.status == "active")
+    )
+    if role_name == "trainer":
+        stmt = stmt.join(Trainer, Trainer.user_id == User.id).where(
+            Trainer.status == "active",
+            Trainer.deleted_at.is_(None),
+        )
+    elif role_name == "learner":
+        stmt = stmt.join(Learner, Learner.user_id == User.id).where(Learner.status == "active")
+
+    user = db.scalar(stmt.order_by(User.id.asc()))
+    if not user:
+        raise NotFoundError(f"No active demo account is available for role '{role_name}'")
+
+    setattr(user, "_is_demo", True)
+    log_activity(
+        db=db,
+        actor_id=user.id,
+        action="AUTH_DEMO_LOGIN",
+        entity_type="user",
+        entity_id=user.id,
+        summary=f"Started read-only demo session as {role_name}",
+        ip_address=ip_address,
+    )
+    db.commit()
+
+    access_token = create_access_token(
+        user_id=user.id,
+        role=user.role.name,
+        email=user.email,
+        expires_minutes=120,
+        extra_claims={"is_demo": True},
+    )
+    return TokenResponse(
+        access_token=access_token,
+        refresh_token="demo-session-readonly",
+        expires_in_minutes=120,
         user=build_user_profile(db, user),
     )
 

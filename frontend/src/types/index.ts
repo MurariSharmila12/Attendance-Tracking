@@ -9,6 +9,7 @@ export interface UserProfile {
   role: UserRole;
   role_display_name: string;
   status: 'active' | 'inactive';
+  is_demo?: boolean;
   last_login_at?: string | null;
   trainer_id?: number | null;
   trainer_code?: string | null;

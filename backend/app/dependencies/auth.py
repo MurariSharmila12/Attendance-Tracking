@@ -26,6 +26,7 @@ def get_current_user(
     try:
         payload = decode_access_token(credentials.credentials)
         user_id = int(payload["sub"])
+        is_demo = bool(payload.get("is_demo", False))
     except (jwt.PyJWTError, KeyError, ValueError):
         raise UnauthorizedError("Session is invalid or has expired")
 
@@ -42,6 +43,7 @@ def get_current_user(
         raise UnauthorizedError("User account no longer exists")
     if user.status != "active":
         raise ForbiddenError("Your account is inactive. Please contact the administrator.", code="ACCOUNT_INACTIVE")
+    setattr(user, "_is_demo", is_demo)
     return user
 
 

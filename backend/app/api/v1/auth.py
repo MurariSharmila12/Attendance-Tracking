@@ -16,6 +16,7 @@ from app.middleware.rate_limit import check_login_rate_limit
 from app.models.user import User
 from app.schemas.auth import (
     ChangePasswordRequest,
+    DemoLoginRequest,
     FirebaseGoogleLoginRequest,
     ForgotPasswordRequest,
     LoginRequest,
@@ -35,6 +36,12 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
     ip = request.client.host if request.client else None
     return auth_service.login_user(db, payload, ip_address=ip)
+
+
+@router.post("/demo-login", response_model=TokenResponse, dependencies=[Depends(check_login_rate_limit)])
+def demo_login(payload: DemoLoginRequest, request: Request, db: Session = Depends(get_db)):
+    ip = request.client.host if request.client else None
+    return auth_service.login_demo_role(db, payload.role, ip_address=ip)
 
 
 @router.post("/firebase/google", response_model=TokenResponse, dependencies=[Depends(check_login_rate_limit)])

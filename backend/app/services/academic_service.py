@@ -355,7 +355,12 @@ def list_trainers(
     page: int = 1,
     page_size: int = 20,
 ) -> dict:
-    stmt = select(Trainer).join(User, Trainer.user_id == User.id).options(joinedload(Trainer.user))
+    stmt = (
+        select(Trainer)
+        .join(User, Trainer.user_id == User.id)
+        .options(joinedload(Trainer.user))
+        .where(Trainer.deleted_at.is_(None))
+    )
     if status:
         stmt = stmt.where(Trainer.status == status)
     if batch_id:
@@ -473,7 +478,11 @@ def update_trainer(db: Session, trainer_id: int, payload: TrainerUpdate, actor_i
 
 
 def set_trainer_status(db: Session, trainer_id: int, status: str, actor_id: int) -> dict:
-    trainer = db.scalar(select(Trainer).options(joinedload(Trainer.user)).where(Trainer.id == trainer_id))
+    trainer = db.scalar(
+        select(Trainer)
+        .options(joinedload(Trainer.user))
+        .where(Trainer.id == trainer_id, Trainer.deleted_at.is_(None))
+    )
     if not trainer:
         raise NotFoundError("Trainer not found")
     trainer.status = status
@@ -493,8 +502,8 @@ def delete_trainer(db: Session, trainer_id: int, actor_id: int) -> dict:
     )
     if not trainer:
         raise NotFoundError("Trainer not found")
-    if trainer.status == "inactive" and trainer.user.status == "inactive":
-        raise ConflictError("Trainer has already been deleted or deactivated")
+    if trainer.deleted_at is not None:
+        raise ConflictError("Trainer has already been deleted")
 
     today = today_ist()
     active_assignments = db.scalars(
@@ -510,8 +519,8 @@ def delete_trainer(db: Session, trainer_id: int, actor_id: int) -> dict:
 
     trainer.status = "inactive"
     trainer.user.status = "inactive"
-
     now_utc = utc_now()
+    trainer.deleted_at = now_utc
     active_tokens = db.scalars(
         select(RefreshToken).where(
             RefreshToken.user_id == trainer.user_id,

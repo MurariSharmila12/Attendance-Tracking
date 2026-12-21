@@ -43,7 +43,7 @@ import { useToast } from '../../components/common/ToastProvider';
 import { useAuth } from '../../context/AuthContext';
 import { api, extractErrorMessage } from '../../services/api';
 import { AttendanceMetrics } from '../../types';
-import { formatDateTime, formatReadableDate, todayISTString } from '../../utils/date';
+import { formatDateTime, formatReadableDate, getISTYearMonth, todayISTString } from '../../utils/date';
 
 const CircularProgress: React.FC<{ percentage: number | null; label: string }> = ({
   percentage,
@@ -318,9 +318,9 @@ const CELL_STYLES: Record<string, string> = {
 };
 
 export const AttendanceCalendarPage: React.FC = () => {
-  const now = new Date();
-  const [year, setYear] = useState(now.getFullYear());
-  const [month, setMonth] = useState(now.getMonth() + 1);
+  const initialYM = getISTYearMonth();
+  const [year, setYear] = useState(initialYM.year);
+  const [month, setMonth] = useState(initialYM.month);
   const [selectedDay, setSelectedDay] = useState<CalendarDay | null>(null);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
@@ -367,7 +367,11 @@ export const AttendanceCalendarPage: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => { setYear(now.getFullYear()); setMonth(now.getMonth() + 1); }}
+            onClick={() => {
+              const cur = getISTYearMonth();
+              setYear(cur.year);
+              setMonth(cur.month);
+            }}
             className="ml-1 rounded-lg bg-lightBlueBg px-3 py-1.5 text-xs font-semibold text-academic hover:bg-blue-100"
           >
             Today

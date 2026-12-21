@@ -1,6 +1,6 @@
 """Authentication and User profile Pydantic schemas."""
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, EmailStr, Field
 
@@ -13,6 +13,10 @@ class LoginRequest(BaseModel):
 
 class FirebaseGoogleLoginRequest(BaseModel):
     id_token: str = Field(..., min_length=20, description="Firebase ID token from Google Sign-In")
+
+
+class DemoLoginRequest(BaseModel):
+    role: Literal["admin", "trainer", "learner"]
 
 
 class RefreshRequest(BaseModel):
@@ -52,6 +56,7 @@ class UserProfileResponse(BaseModel):
     role: str
     role_display_name: str
     status: str
+    is_demo: bool = False
     last_login_at: Optional[datetime] = None
     trainer_id: Optional[int] = None
     trainer_code: Optional[str] = None

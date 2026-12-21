@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { getISTYearMonth } from '../../utils/date';
 import {
   Calendar,
   Filter,
@@ -79,11 +80,11 @@ function getHeatmapCellClass(day: HeatmapDay): string {
 
 export const AttendanceAnalyticsPage: React.FC = () => {
   const navigate = useNavigate();
-  const now = new Date();
+  const initialYM = getISTYearMonth();
   const [courseId, setCourseId] = useState('');
   const [batchId, setBatchId] = useState('');
-  const [selMonth, setSelMonth] = useState(now.getMonth() + 1);
-  const [selYear, setSelYear] = useState(now.getFullYear());
+  const [selMonth, setSelMonth] = useState(initialYM.month);
+  const [selYear, setSelYear] = useState(initialYM.year);
   const [heatmapView, setHeatmapView] = useState<'month' | '3m' | 'year'>('month');
   const [hoveredDay, setHoveredDay] = useState<HeatmapDay | null>(null);
 
@@ -152,10 +153,11 @@ export const AttendanceAnalyticsPage: React.FC = () => {
   const pagedLearners = monitoredLearners.slice((page - 1) * pageSize, page * pageSize);
 
   const handleResetFilters = () => {
+    const cur = getISTYearMonth();
     setCourseId('');
     setBatchId('');
-    setSelMonth(now.getMonth() + 1);
-    setSelYear(now.getFullYear());
+    setSelMonth(cur.month);
+    setSelYear(cur.year);
     setHeatmapView('month');
     setLearnerSearch('');
     setStatusFilter('all');
