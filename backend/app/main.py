@@ -64,6 +64,16 @@ def create_app() -> FastAPI:
     register_exception_handlers(app)
     app.include_router(api_v1_router, prefix=settings.API_V1_PREFIX)
 
+    @app.get("/", tags=["Health"])
+    def root():
+        return {
+            "status": "ok",
+            "application": settings.APP_NAME,
+            "organization": settings.ORGANIZATION_NAME,
+            "health": f"{settings.API_V1_PREFIX}/health",
+            "docs": "/docs",
+        }
+
     return app
 
 
