@@ -190,8 +190,25 @@ def _get_firebase_app():
     except ValueError:
         pass
 
+    cred_json = (settings.FIREBASE_CREDENTIALS_JSON or "").strip()
     cred_path = (settings.FIREBASE_CREDENTIALS_PATH or "").strip()
     proj_id = (settings.FIREBASE_PROJECT_ID or "").strip()
+    if cred_json:
+        import json
+
+        try:
+            cred_info = json.loads(cred_json)
+        except json.JSONDecodeError as exc:
+            raise AppError(
+                "FIREBASE_CREDENTIALS_JSON is not valid JSON.",
+                status_code=503,
+                code="FIREBASE_CREDENTIALS_INVALID",
+            ) from exc
+        if isinstance(cred_info, dict) and isinstance(cred_info.get("private_key"), str):
+            cred_info["private_key"] = cred_info["private_key"].replace("\\n", "\n")
+        cred = credentials.Certificate(cred_info)
+        return firebase_admin.initialize_app(cred, {"projectId": proj_id} if proj_id else None)
+
     if cred_path:
         from pathlib import Path
         from app.core.config import BASE_DIR
@@ -373,8 +390,25 @@ def _get_firebase_app():
     except ValueError:
         pass
 
+    cred_json = (settings.FIREBASE_CREDENTIALS_JSON or "").strip()
     cred_path = (settings.FIREBASE_CREDENTIALS_PATH or "").strip()
     proj_id = (settings.FIREBASE_PROJECT_ID or "").strip()
+    if cred_json:
+        import json
+
+        try:
+            cred_info = json.loads(cred_json)
+        except json.JSONDecodeError as exc:
+            raise AppError(
+                "FIREBASE_CREDENTIALS_JSON is not valid JSON.",
+                status_code=503,
+                code="FIREBASE_CREDENTIALS_INVALID",
+            ) from exc
+        if isinstance(cred_info, dict) and isinstance(cred_info.get("private_key"), str):
+            cred_info["private_key"] = cred_info["private_key"].replace("\\n", "\n")
+        cred = credentials.Certificate(cred_info)
+        return firebase_admin.initialize_app(cred, {"projectId": proj_id} if proj_id else None)
+
     if cred_path:
         from pathlib import Path
         from app.core.config import BASE_DIR
