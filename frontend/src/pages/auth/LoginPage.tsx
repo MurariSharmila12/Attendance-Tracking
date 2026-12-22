@@ -45,18 +45,22 @@ const GoogleLogo: React.FC = () => (
 function mapFirebaseError(err: unknown): string {
   const code = (err as { code?: string })?.code || '';
   if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-    return 'Google sign-in popup was closed before completing authentication.';
+    return 'Login failed. Google sign-in was cancelled before completing authentication.';
   }
   if (code === 'auth/popup-blocked') {
-    return 'Google sign-in popup was blocked by your browser. Please allow popups and try again.';
+    return 'Login failed. Google sign-in popup was blocked by your browser.';
+  }
+  if (code === 'auth/unauthorized-domain') {
+    return 'Login failed. Google sign-in is not authorized on this temporary domain; please use Email/Password or Demo login.';
   }
   if (code === 'auth/network-request-failed') {
-    return 'Network error while connecting to Google authentication. Please check your connection.';
+    return 'Login failed. Network error while connecting to Google authentication.';
   }
-  if (code === 'auth/invalid-api-key' || code === 'auth/configuration-not-found') {
-    return 'Firebase Google Sign-In is not properly configured. Please check your Firebase settings.';
+  const msg = extractErrorMessage(err);
+  if (!msg || msg.toLowerCase().includes('firebase:')) {
+    return 'Login failed. Google authentication could not be completed.';
   }
-  return extractErrorMessage(err);
+  return msg.toLowerCase().startsWith('login failed') ? msg : `Login failed. ${msg}`;
 }
 
 export const LoginPage: React.FC = () => {
@@ -107,7 +111,8 @@ export const LoginPage: React.FC = () => {
       const profile = await login(values.identifier, values.password, values.remember_me);
       navigate(roleHomePath(profile.role), { replace: true });
     } catch (err) {
-      setServerError(extractErrorMessage(err));
+      const msg = extractErrorMessage(err);
+      setServerError(msg.toLowerCase().startsWith('login failed') ? msg : `Login failed. ${msg}`);
     }
   };
 
@@ -130,12 +135,7 @@ export const LoginPage: React.FC = () => {
       const profile = await loginWithFirebaseGoogle(idToken);
       navigate(roleHomePath(profile.role), { replace: true });
     } catch (err) {
-      const code = (err as { code?: string })?.code || '';
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        setFirebaseNotice(mapFirebaseError(err));
-      } else {
-        setServerError(mapFirebaseError(err));
-      }
+      setServerError(mapFirebaseError(err));
     } finally {
       setGoogleLoading(false);
     }
