@@ -4,6 +4,7 @@ import { BookOpen, Check, ChevronDown, ChevronRight, Copy, Lock, Search, Shield 
 import axios from 'axios';
 import { AppShell } from '../../components/layout/AppShell';
 import { CardSkeleton, ErrorState } from '../../components/common/Feedback';
+import { getApiBaseUrl } from '../../services/api';
 
 interface OpenApiSpec {
   info?: { title?: string; version?: string; description?: string };
@@ -112,7 +113,13 @@ export const ApiDocumentationPage: React.FC = () => {
 
   const { data: spec, isLoading, isError, refetch } = useQuery({
     queryKey: ['openapi-spec'],
-    queryFn: async () => (await axios.get<OpenApiSpec>('/openapi.json')).data,
+    queryFn: async () => {
+      const base = getApiBaseUrl();
+      const openApiUrl = /^https?:\/\//i.test(base)
+        ? new URL('/openapi.json', base).toString()
+        : '/openapi.json';
+      return (await axios.get<OpenApiSpec>(openApiUrl)).data;
+    },
   });
 
   const handleCopy = (e: React.MouseEvent, key: string, text: string) => {

@@ -1,7 +1,15 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || '/api/v1';
+function normalizeApiBaseUrl(raw?: string): string {
+  const trimmed = (raw || '').trim().replace(/\/+$/, '');
+  if (!trimmed) return '/api/v1';
+  if (/^https?:\/\//i.test(trimmed) && !trimmed.endsWith('/api/v1')) {
+    return `${trimmed}/api/v1`;
+  }
+  return trimmed;
+}
+
+const API_BASE_URL = normalizeApiBaseUrl(import.meta.env.VITE_API_BASE_URL);
 
 export const STORAGE_ACCESS_KEY = 'calibo_access_token';
 export const STORAGE_REFRESH_KEY = 'calibo_refresh_token';
